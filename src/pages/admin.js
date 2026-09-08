@@ -167,7 +167,7 @@ async function renderDashboard(app, user) {
 
   // Load current config values into form
   await loadSiteConfig();
-  ['siteName', 'heroTitle', 'heroTagline', 'recentTitle', 'footerText', 'musicPlaylistId'].forEach(key => {
+  ['siteName', 'heroTitle', 'heroTagline', 'recentTitle', 'footerText', 'aboutContent', 'musicPlaylistId'].forEach(key => {
     const input = app.querySelector(`#cfg-${key}`);
     if (input) input.value = getSiteValue(key);
   });
