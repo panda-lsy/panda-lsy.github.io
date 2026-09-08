@@ -59,7 +59,11 @@ export async function reopenPost(number) {
 }
 
 export async function fetchAllPosts() {
-  return request('/posts?state=all', { auth: true });
+  const payload = await request('/posts?state=all', { auth: true });
+  // The D1 API returns a paginated object; keep the admin contract as an array.
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.posts)) return payload.posts;
+  throw new Error('Invalid posts response from Cloudflare API');
 }
 
 export async function fetchConfig() {

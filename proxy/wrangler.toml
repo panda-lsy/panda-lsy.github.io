@@ -12,10 +12,10 @@ binding = "DB"
 database_name = "panda-lsy-blog"
 database_id = "ffc623c6-d193-49cd-85e6-b44b86892670"
 
-# Optional, for moving future editor uploads out of GitHub:
-# [[r2_buckets]]
-# binding = "MEDIA_BUCKET"
-# bucket_name = "panda-lsy-blog-media"
+# R2 media storage for images uploaded from the Admin editor.
+[[r2_buckets]]
+binding = "MEDIA_BUCKET"
+bucket_name = "image-gen-assets"
 
 [vars]
 ADMIN_GITHUB_LOGIN = "panda-lsy"

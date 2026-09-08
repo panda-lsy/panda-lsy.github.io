@@ -7,7 +7,7 @@
 // Required binding after D1 is provisioned:
 //   DB (D1 database)
 //
-// Optional binding for future media migration:
+// Required binding for Admin media uploads:
 //   MEDIA_BUCKET (R2 bucket)
 
 const API_PREFIX = '/api';

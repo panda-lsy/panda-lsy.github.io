@@ -6,7 +6,7 @@
 - `/api/posts/:id/comments`：评论列表和发表评论
 - `/api/comments/:id`：评论编辑、删除
 - `/api/config`：站点配置
-- `/api/uploads`：图片上传；配置 R2 后使用 R2，否则暂时回退到 GitHub Contents API
+- `/api/uploads`：图片上传到已绑定的 Cloudflare R2 bucket `image-gen-assets`
 - `/`：保留原有 GitHub OAuth code exchange 接口
 
 ## 初始化 D1
@@ -22,6 +22,10 @@ npx wrangler d1 create panda-lsy-blog
 ```bash
 npx wrangler d1 migrations apply panda-lsy-blog --remote
 ```
+
+## R2 图片存储
+
+Worker 已通过 `MEDIA_BUCKET` 绑定现有的 R2 bucket `image-gen-assets`。上传后的图片通过 Worker 的 `/media/*` 路由读取，不再写入 GitHub 仓库。
 
 ## 一次性导入历史内容
 
