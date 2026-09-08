@@ -1,5 +1,5 @@
 import { OAUTH_PROXY_URL } from '../api/config.js';
-import { verifyPat } from '../api/github.js';
+import { verifyPat } from '../api/auth.js';
 import { set } from '../utils/storage.js';
 import { showToast } from '../components/toast.js';
 import { setCachedUser, renderHeader } from '../components/header.js';

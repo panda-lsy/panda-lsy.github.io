@@ -1,0 +1,119 @@
+import { BLOG_API_URL } from './config.js';
+import { get } from '../utils/storage.js';
+
+// Content is now served only by the Cloudflare Worker backed by D1.
+const API_ROOT = BLOG_API_URL.endsWith('/api') ? BLOG_API_URL : `${BLOG_API_URL}/api`;
+
+function authHeaders(headers = {}) {
+  const pat = get('gh_pat');
+  return pat ? { ...headers, Authorization: `Bearer ${pat}` } : headers;
+}
+
+async function request(path, { method = 'GET', body, auth = false } = {}) {
+  const headers = authHeaders({ Accept: 'application/json' });
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (auth && !headers.Authorization) throw new Error('Please log in first');
+
+  const response = await fetch(`${API_ROOT}${path}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    throw new Error(payload?.error || `Cloudflare API ${response.status}`);
+  }
+
+  if (response.status === 204) return null;
+  return response.json();
+}
+
+export async function fetchPosts({ page = 1, perPage = 10, state = 'open' } = {}) {
+  const params = new URLSearchParams({ page: String(page), per_page: String(perPage), state });
+  return request(`/posts?${params}`);
+}
+
+export async function fetchPost(number) {
+  return request(`/posts/${encodeURIComponent(number)}`);
+}
+
+export async function createPost(data) {
+  return request('/posts', { method: 'POST', body: data, auth: true });
+}
+
+export async function updatePost(number, data) {
+  return request(`/posts/${encodeURIComponent(number)}`, {
+    method: 'PATCH',
+    body: data,
+    auth: true,
+  });
+}
+
+export async function closePost(number) {
+  await updatePost(number, { state: 'closed' });
+}
+
+export async function reopenPost(number) {
+  await updatePost(number, { state: 'open' });
+}
+
+export async function fetchAllPosts() {
+  return request('/posts?state=all', { auth: true });
+}
+
+export async function fetchConfig() {
+  return request('/config');
+}
+
+export async function saveConfig(config) {
+  return request('/config', { method: 'PUT', body: config, auth: true });
+}
+
+export async function uploadImage(file) {
+  const form = new FormData();
+  form.append('file', file);
+  const response = await fetch(`${API_ROOT}/uploads`, {
+    method: 'POST',
+    headers: authHeaders({ Accept: 'application/json' }),
+    body: form,
+  });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    throw new Error(payload?.error || `Cloudflare API ${response.status}`);
+  }
+  const payload = await response.json();
+  return payload.url;
+}
+
+export async function fetchComments(postNumber) {
+  return request(`/posts/${encodeURIComponent(postNumber)}/comments`);
+}
+
+export async function postComment(postNumber, body) {
+  return request(`/posts/${encodeURIComponent(postNumber)}/comments`, {
+    method: 'POST',
+    body: { body },
+    auth: true,
+  });
+}
+
+export async function editComment(commentId, body) {
+  return request(`/comments/${encodeURIComponent(commentId)}`, {
+    method: 'PATCH',
+    body: { body },
+    auth: true,
+  });
+}
+
+export async function fetchCommentRaw(commentId) {
+  const comment = await request(`/comments/${encodeURIComponent(commentId)}`);
+  return comment.body || '';
+}
+
+export async function deleteComment(commentId) {
+  return request(`/comments/${encodeURIComponent(commentId)}`, {
+    method: 'DELETE',
+    auth: true,
+  });
+}

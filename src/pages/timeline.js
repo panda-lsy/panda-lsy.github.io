@@ -1,4 +1,4 @@
-import { fetchPosts } from '../api/github.js';
+import { fetchPosts } from '../api/content.js';
 import { initScrollAnimations } from '../modules/scroll-animations.js';
 
 export async function renderTimeline(app) {

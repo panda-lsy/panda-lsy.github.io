@@ -1,3 +1,24 @@
 name = "github-oauth-proxy"
 main = "worker.js"
 compatibility_date = "2026-06-01"
+
+routes = [
+  { pattern = "auth.shengxia.qzz.io", zone_name = "shengxia.qzz.io", custom_domain = true, enabled = true, previews_enabled = false }
+]
+
+# D1 database created in the Cloudflare account.
+[[d1_databases]]
+binding = "DB"
+database_name = "panda-lsy-blog"
+database_id = "ffc623c6-d193-49cd-85e6-b44b86892670"
+
+# Optional, for moving future editor uploads out of GitHub:
+# [[r2_buckets]]
+# binding = "MEDIA_BUCKET"
+# bucket_name = "panda-lsy-blog-media"
+
+[vars]
+ADMIN_GITHUB_LOGIN = "panda-lsy"
+GITHUB_REPO_OWNER = "panda-lsy"
+GITHUB_REPO_NAME = "panda-lsy.github.io"
+GITHUB_DEFAULT_BRANCH = "main"

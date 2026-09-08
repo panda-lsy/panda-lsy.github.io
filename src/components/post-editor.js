@@ -1,7 +1,7 @@
 import { showToast } from './toast.js';
 import { renderMarkdown } from '../utils/markdown.js';
 import { get, set, remove } from '../utils/storage.js';
-import { uploadImage } from '../api/github.js';
+import { uploadImage } from '../api/content.js';
 import { extractExcerpt, stripExcerpt, injectExcerpt } from '../utils/excerpt.js';
 
 const AUTOSAVE_KEY = 'post_editor_draft';

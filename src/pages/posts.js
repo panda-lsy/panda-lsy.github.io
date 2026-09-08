@@ -1,4 +1,4 @@
-import { fetchPosts } from '../api/github.js';
+import { fetchPosts } from '../api/content.js';
 import { createPostCard } from '../components/post-card.js';
 import { createPagination } from '../components/pagination.js';
 import { navigate } from '../router.js';

@@ -1,4 +1,4 @@
-import { fetchPosts } from '../api/github.js';
+import { fetchPosts } from '../api/content.js';
 import { createPostCard } from '../components/post-card.js';
 import { initParticles, destroyParticles } from '../modules/particles.js';
 import { initScrollAnimations } from '../modules/scroll-animations.js';

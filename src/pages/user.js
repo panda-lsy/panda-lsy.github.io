@@ -1,5 +1,5 @@
 import { get } from '../utils/storage.js';
-import { checkAdminAccess } from '../api/github.js';
+import { checkAdminAccess } from '../api/auth.js';
 import { clearUser, renderHeader } from '../components/header.js';
 import { showToast } from '../components/toast.js';
 import { REPO_OWNER } from '../api/config.js';

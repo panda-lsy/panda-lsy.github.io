@@ -1,6 +1,6 @@
 import { get, set, remove } from '../utils/storage.js';
 import { OAUTH_CLIENT_ID, REPO_OWNER } from '../api/config.js';
-import { checkAdminAccess } from '../api/github.js';
+import { checkAdminAccess } from '../api/auth.js';
 import { setCachedUser, renderHeader } from '../components/header.js';
 import { showToast } from '../components/toast.js';
 

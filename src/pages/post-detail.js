@@ -1,4 +1,4 @@
-import { fetchPost } from '../api/github.js';
+import { fetchPost } from '../api/content.js';
 import { renderMarkdown } from '../utils/markdown.js';
 import { renderComments } from '../components/comments.js';
 import { initScrollAnimations } from '../modules/scroll-animations.js';

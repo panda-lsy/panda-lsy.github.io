@@ -25,3 +25,6 @@ dist-ssr
 
 #docs 
 docs/
+
+# Generated from the live GitHub Issues dataset; do not commit content snapshots.
+proxy/migrations/0002_import_github.sql

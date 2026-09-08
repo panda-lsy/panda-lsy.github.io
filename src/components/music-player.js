@@ -1,4 +1,4 @@
-import { fetchConfig } from '../api/github.js';
+import { fetchConfig } from '../api/content.js';
 import { get, set } from '../utils/storage.js';
 
 const API_BASE = 'https://meting.mikus.ink/api';

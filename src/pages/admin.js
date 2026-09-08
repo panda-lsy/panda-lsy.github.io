@@ -1,5 +1,6 @@
 import { get, remove } from '../utils/storage.js';
-import { checkAdminAccess, fetchAllPosts, createPost, updatePost, closePost, reopenPost, fetchConfig } from '../api/github.js';
+import { checkAdminAccess } from '../api/auth.js';
+import { fetchAllPosts, createPost, updatePost, closePost, reopenPost } from '../api/content.js';
 import { showToast } from '../components/toast.js';
 import { createPostEditor } from '../components/post-editor.js';
 import { refreshMusicPlayer } from '../components/music-player.js';

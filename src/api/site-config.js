@@ -1,5 +1,5 @@
 // Site config service — single source of truth for configurable text
-import { fetchConfig, saveConfig as saveConfigApi } from './github.js';
+import { fetchConfig, saveConfig as saveConfigApi } from './content.js';
 import { get, set } from '../utils/storage.js';
 
 const DEFAULTS = {
@@ -43,7 +43,6 @@ export function getSiteValue(key) {
 export async function saveSiteConfig(updates) {
   const current = getSiteConfig();
   const merged = { ...current, ...updates };
-  delete merged._issueNumber; // don't save internal field
   await saveConfigApi(merged);
   cached = merged;
 }

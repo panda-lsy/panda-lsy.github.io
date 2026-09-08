@@ -1,84 +1,574 @@
-// Cloudflare Worker: GitHub OAuth Token Exchange Proxy
+// Cloudflare Worker for the blog API and the existing GitHub OAuth exchange.
 //
-// Secrets to set via `wrangler secret put`:
+// Required secrets:
 //   GITHUB_CLIENT_ID
 //   GITHUB_CLIENT_SECRET
+//
+// Required binding after D1 is provisioned:
+//   DB (D1 database)
+//
+// Optional binding for future media migration:
+//   MEDIA_BUCKET (R2 bucket)
+
+const API_PREFIX = '/api';
+const GITHUB_API = 'https://api.github.com';
 
 export default {
   async fetch(request, env) {
-    // CORS preflight
-    if (request.method === 'OPTIONS') {
-      return new Response(null, {
-        headers: {
-          'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Methods': 'POST, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type',
-        },
-      });
+    const url = new URL(request.url);
+
+    if (url.pathname.startsWith('/media/')) {
+      return handleMedia(request, env, url);
     }
 
-    // Debug endpoint: check if secrets are configured
+    if (url.pathname === API_PREFIX || url.pathname.startsWith(`${API_PREFIX}/`)) {
+      if (request.method === 'OPTIONS') return corsResponse(new Response(null, { status: 204 }));
+
+      try {
+        const response = await handleApi(request, env, url);
+        return corsResponse(response);
+      } catch (error) {
+        console.error('API error:', error);
+        const status = error instanceof HttpError ? error.status : 500;
+        const message = error instanceof HttpError ? error.message : 'Internal server error';
+        return corsResponse(jsonResponse({ error: message }, status));
+      }
+    }
+
+    if (request.method === 'OPTIONS') {
+      return corsResponse(new Response(null, { status: 204 }));
+    }
+
+    // Keep the existing OAuth proxy contract intact.
     if (request.method === 'GET') {
       return jsonResponse({
         status: 'ok',
-        hasClientId: !!env.GITHUB_CLIENT_ID,
-        hasClientSecret: !!env.GITHUB_CLIENT_SECRET,
-        clientIdPrefix: env.GITHUB_CLIENT_ID ? env.GITHUB_CLIENT_ID.slice(0, 5) : null,
+        hasClientId: Boolean(env.GITHUB_CLIENT_ID),
+        hasClientSecret: Boolean(env.GITHUB_CLIENT_SECRET),
+        hasD1: Boolean(env.DB),
       });
     }
 
-    if (request.method !== 'POST') {
-      return jsonResponse({ error: 'Method not allowed' }, 405);
+    if (request.method === 'POST') {
+      return exchangeOAuthCode(request, env);
     }
 
-    // Check secrets
-    if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) {
-      return jsonResponse({
-        error: 'Server misconfigured: missing GITHUB_CLIENT_ID or GITHUB_CLIENT_SECRET secrets',
-      }, 500);
-    }
-
-    try {
-      const { code } = await request.json();
-      if (!code) {
-        return jsonResponse({ error: 'Missing code parameter' }, 400);
-      }
-
-      const resp = await fetch('https://github.com/login/oauth/access_token', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-        body: JSON.stringify({
-          client_id: env.GITHUB_CLIENT_ID,
-          client_secret: env.GITHUB_CLIENT_SECRET,
-          code,
-        }),
-      });
-
-      const data = await resp.json();
-
-      if (data.error) {
-        return jsonResponse({
-          error: data.error_description || data.error,
-          error_uri: data.error_uri || null,
-        }, 400);
-      }
-
-      return jsonResponse({ access_token: data.access_token });
-    } catch (err) {
-      return jsonResponse({ error: 'Internal error: ' + err.message }, 500);
-    }
+    return jsonResponse({ error: 'Method not allowed' }, 405);
   },
 };
+
+async function handleApi(request, env, url) {
+  if (url.pathname === `${API_PREFIX}/health`) {
+    return jsonResponse({ status: 'ok', hasD1: Boolean(env.DB) });
+  }
+
+  const db = requireDatabase(env);
+  const parts = url.pathname.slice(`${API_PREFIX}/`.length).split('/').filter(Boolean);
+
+  if (parts[0] === 'posts') {
+    if (!parts[1]) return handlePostsCollection(request, env, db, url);
+
+    const post = await findPost(db, parts[1]);
+    if (!post) throw new HttpError('Post not found', 404);
+
+    if (parts[2] === 'comments') {
+      return handlePostComments(request, env, db, post);
+    }
+
+    return handlePost(request, env, db, post);
+  }
+
+  if (parts[0] === 'comments' && parts[1]) {
+    return handleComment(request, env, db, parts[1]);
+  }
+
+  if (parts[0] === 'config') {
+    return handleConfig(request, env, db);
+  }
+
+  if (parts[0] === 'uploads') {
+    return handleUpload(request, env);
+  }
+
+  throw new HttpError('Not found', 404);
+}
+
+async function handlePostsCollection(request, env, db, url) {
+  if (request.method === 'GET') {
+    const state = url.searchParams.get('state') || 'open';
+    const isAdminRequest = state === 'all' || state === 'closed';
+    if (isAdminRequest) await requireAdmin(request, env);
+
+    const page = Math.max(1, toInteger(url.searchParams.get('page'), 1));
+    const perPage = Math.min(100, Math.max(1, toInteger(url.searchParams.get('per_page'), 10)));
+    const offset = (page - 1) * perPage;
+
+    let where = 'state = ? AND is_draft = 0';
+    const bindings = ['open'];
+    if (state === 'all') {
+      where = '1 = 1';
+      bindings.length = 0;
+    } else if (state === 'closed') {
+      where = 'state = ?';
+      bindings[0] = 'closed';
+    }
+
+    const [countResult, dataResult] = await db.batch([
+      db.prepare(`SELECT COUNT(*) AS total FROM posts WHERE ${where}`).bind(...bindings),
+      db.prepare(`
+        SELECT * FROM posts
+        WHERE ${where}
+        ORDER BY datetime(created_at) DESC, id DESC
+        LIMIT ? OFFSET ?
+      `).bind(...bindings, perPage, offset),
+    ]);
+
+    const posts = (dataResult.results || []).map(toPost);
+    const total = Number(countResult.results?.[0]?.total || 0);
+    return jsonResponse({
+      posts,
+      hasMore: offset + posts.length < total,
+      total,
+      page,
+      perPage,
+    });
+  }
+
+  if (request.method === 'POST') {
+    await requireAdmin(request, env);
+    const data = await readJson(request);
+    const title = String(data.title || '').trim();
+    const body = String(data.body || '');
+    if (!title) throw new HttpError('Title is required', 400);
+
+    const now = new Date().toISOString();
+    const labels = normalizeLabels(data.labels);
+    const result = await db.prepare(`
+      INSERT INTO posts
+        (title, body, excerpt, labels_json, author_login, state, is_draft, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).bind(
+      title,
+      body,
+      String(data.excerpt || extractExcerpt(body)),
+      JSON.stringify(labels),
+      String(data.author || env.ADMIN_GITHUB_LOGIN || 'panda-lsy'),
+      data.state === 'closed' ? 'closed' : 'open',
+      labels.includes('draft') ? 1 : 0,
+      now,
+      now,
+    ).run();
+
+    const created = await findPost(db, String(result.meta.last_row_id));
+    return jsonResponse(toPost(created), 201);
+  }
+
+  throw new HttpError('Method not allowed', 405);
+}
+
+async function handlePost(request, env, db, post) {
+  if (request.method === 'GET') {
+    if ((post.state !== 'open' || post.is_draft) && !(await isAdminRequest(request, env))) {
+      throw new HttpError('Post not found', 404);
+    }
+    return jsonResponse(toPost(post));
+  }
+
+  if (request.method === 'PATCH') {
+    await requireAdmin(request, env);
+    const data = await readJson(request);
+    const updates = [];
+    const bindings = [];
+
+    if (data.title !== undefined) {
+      const title = String(data.title).trim();
+      if (!title) throw new HttpError('Title is required', 400);
+      updates.push('title = ?');
+      bindings.push(title);
+    }
+    if (data.body !== undefined) {
+      const body = String(data.body);
+      updates.push('body = ?', 'excerpt = ?');
+      bindings.push(body, String(data.excerpt || extractExcerpt(body)));
+    }
+    if (data.labels !== undefined) {
+      const labels = normalizeLabels(data.labels);
+      updates.push('labels_json = ?', 'is_draft = ?');
+      bindings.push(JSON.stringify(labels), labels.includes('draft') ? 1 : 0);
+    }
+    if (data.state !== undefined) {
+      if (!['open', 'closed'].includes(data.state)) throw new HttpError('Invalid post state', 400);
+      updates.push('state = ?');
+      bindings.push(data.state);
+    }
+
+    if (!updates.length) return jsonResponse(toPost(post));
+    updates.push('updated_at = ?');
+    bindings.push(new Date().toISOString(), post.id);
+    await db.prepare(`UPDATE posts SET ${updates.join(', ')} WHERE id = ?`).bind(...bindings).run();
+
+    const updated = await findPost(db, String(post.id));
+    return jsonResponse(toPost(updated));
+  }
+
+  throw new HttpError('Method not allowed', 405);
+}
+
+async function handlePostComments(request, env, db, post) {
+  if (request.method === 'GET') {
+    const result = await db.prepare(`
+      SELECT * FROM comments
+      WHERE post_id = ? AND deleted_at IS NULL
+      ORDER BY datetime(created_at) ASC, id ASC
+    `).bind(post.id).all();
+    return jsonResponse((result.results || []).map(toComment));
+  }
+
+  if (request.method === 'POST') {
+    const user = await requireUser(request);
+    if (post.state !== 'open' || post.is_draft) throw new HttpError('Post not found', 404);
+    const data = await readJson(request);
+    const body = String(data.body || '').trim();
+    if (!body) throw new HttpError('Comment body is required', 400);
+
+    const now = new Date().toISOString();
+    const result = await db.prepare(`
+      INSERT INTO comments
+        (post_id, body, author_login, avatar_url, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).bind(post.id, body, user.login, user.avatar_url || '', now, now).run();
+    const comment = await db.prepare('SELECT * FROM comments WHERE id = ?').bind(result.meta.last_row_id).first();
+    return jsonResponse(toComment(comment), 201);
+  }
+
+  throw new HttpError('Method not allowed', 405);
+}
+
+async function handleComment(request, env, db, rawId) {
+  const id = toInteger(rawId, 0);
+  if (!id) throw new HttpError('Invalid comment id', 400);
+  const comment = await db.prepare('SELECT * FROM comments WHERE id = ?').bind(id).first();
+  if (!comment || comment.deleted_at) throw new HttpError('Comment not found', 404);
+
+  if (request.method === 'GET') return jsonResponse(toComment(comment));
+
+  const user = await requireUser(request);
+  const admin = await isAdmin(user, request, env);
+  if (comment.author_login !== user.login && !admin) throw new HttpError('Forbidden', 403);
+
+  if (request.method === 'PATCH') {
+    const data = await readJson(request);
+    const body = String(data.body || '').trim();
+    if (!body) throw new HttpError('Comment body is required', 400);
+    await db.prepare('UPDATE comments SET body = ?, updated_at = ? WHERE id = ?')
+      .bind(body, new Date().toISOString(), id).run();
+    const updated = await db.prepare('SELECT * FROM comments WHERE id = ?').bind(id).first();
+    return jsonResponse(toComment(updated));
+  }
+
+  if (request.method === 'DELETE') {
+    const now = new Date().toISOString();
+    await db.prepare('UPDATE comments SET deleted_at = ?, updated_at = ? WHERE id = ?')
+      .bind(now, now, id).run();
+    return new Response(null, { status: 204 });
+  }
+
+  throw new HttpError('Method not allowed', 405);
+}
+
+async function handleConfig(request, env, db) {
+  if (request.method === 'GET') {
+    const row = await db.prepare('SELECT config_json FROM site_config WHERE id = 1').first();
+    if (!row) return jsonResponse({});
+    try {
+      return jsonResponse(JSON.parse(row.config_json || '{}'));
+    } catch {
+      return jsonResponse({});
+    }
+  }
+
+  if (request.method === 'PUT') {
+    await requireAdmin(request, env);
+    const data = await readJson(request);
+    if (!data || Array.isArray(data) || typeof data !== 'object') {
+      throw new HttpError('Config must be an object', 400);
+    }
+    const config = { ...data };
+    const now = new Date().toISOString();
+    await db.prepare(`
+      INSERT INTO site_config (id, config_json, updated_at)
+      VALUES (1, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET config_json = excluded.config_json, updated_at = excluded.updated_at
+    `).bind(JSON.stringify(config), now).run();
+    return jsonResponse(config);
+  }
+
+  throw new HttpError('Method not allowed', 405);
+}
+
+async function handleUpload(request, env) {
+  if (request.method !== 'POST') throw new HttpError('Method not allowed', 405);
+  const token = getBearerToken(request);
+  await requireAdmin(request, env);
+  const form = await request.formData();
+  const file = form.get('file');
+  if (!file || typeof file.arrayBuffer !== 'function') throw new HttpError('Image file is required', 400);
+
+  const safeName = String(file.name || 'image').replace(/[^a-zA-Z0-9._-]/g, '-');
+  const key = `uploads/${Date.now()}-${safeName}`;
+
+  if (env.MEDIA_BUCKET) {
+    await env.MEDIA_BUCKET.put(key, await file.arrayBuffer(), {
+      httpMetadata: { contentType: file.type || 'application/octet-stream' },
+    });
+    const base = String(env.MEDIA_PUBLIC_URL || new URL(request.url).origin).replace(/\/$/, '');
+    return jsonResponse({ url: `${base}/media/${key}` });
+  }
+
+  // Transitional fallback: keep the existing GitHub repository upload flow
+  // until an R2 bucket and public media route are configured.
+  if (!token) throw new HttpError('Authentication required', 401);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const content = toBase64(bytes);
+  const owner = env.GITHUB_REPO_OWNER || 'panda-lsy';
+  const repo = env.GITHUB_REPO_NAME || 'panda-lsy.github.io';
+  const branch = env.GITHUB_DEFAULT_BRANCH || 'main';
+  const path = `public/${key}`;
+  const response = await fetch(`${GITHUB_API}/repos/${owner}/${repo}/contents/${path}`, {
+    method: 'PUT',
+    headers: {
+      Accept: 'application/vnd.github.v3+json',
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      'User-Agent': 'panda-lsy-blog-worker',
+    },
+    body: JSON.stringify({ message: `Upload image: ${safeName}`, content, branch }),
+  });
+  if (!response.ok) throw new HttpError(`GitHub upload failed (${response.status})`, 502);
+  return jsonResponse({ url: `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${path}` });
+}
+
+async function handleMedia(request, env, url) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return jsonResponse({ error: 'Method not allowed' }, 405);
+  }
+  if (!env.MEDIA_BUCKET) return new Response('Not found', { status: 404 });
+
+  const key = decodeURIComponent(url.pathname.slice('/media/'.length));
+  if (!key || key.includes('..')) return new Response('Not found', { status: 404 });
+  const object = await env.MEDIA_BUCKET.get(key);
+  if (!object) return new Response('Not found', { status: 404 });
+
+  const headers = new Headers();
+  object.writeHttpMetadata(headers);
+  headers.set('etag', object.httpEtag);
+  return new Response(request.method === 'HEAD' ? null : object.body, { headers });
+}
+
+async function findPost(db, identifier) {
+  const number = toInteger(identifier, 0);
+  if (!number) return null;
+  return db.prepare('SELECT * FROM posts WHERE id = ? OR legacy_issue_number = ? LIMIT 1')
+    .bind(number, number).first();
+}
+
+function toPost(row) {
+  if (!row) return null;
+  let labels = [];
+  try { labels = JSON.parse(row.labels_json || '[]'); } catch { labels = []; }
+  return {
+    number: row.legacy_issue_number ?? row.id,
+    id: row.id,
+    title: row.title,
+    body: row.body || '',
+    excerpt: row.excerpt || extractExcerpt(row.body || ''),
+    date: row.created_at,
+    updatedAt: row.updated_at,
+    labels,
+    author: row.author_login || 'unknown',
+    state: row.state,
+  };
+}
+
+function toComment(row) {
+  return {
+    id: row.id,
+    body: row.body,
+    date: row.created_at,
+    user: {
+      login: row.author_login,
+      avatar_url: row.avatar_url || '',
+    },
+  };
+}
+
+function normalizeLabels(labels) {
+  if (Array.isArray(labels)) return [...new Set(labels.map(String).map(s => s.trim()).filter(Boolean))];
+  return String(labels || '').split(',').map(s => s.trim()).filter(Boolean);
+}
+
+function extractExcerpt(body) {
+  const explicit = String(body).match(/<!--\s*excerpt:\s*([\s\S]*?)\s*-->/i);
+  if (explicit) return explicit[1].trim();
+  return String(body)
+    .replace(/<!--[^]*?-->/g, '')
+    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+    .replace(/[\*_`>#\[\]()]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120);
+}
+
+async function requireUser(request) {
+  const token = getBearerToken(request);
+  if (!token) throw new HttpError('Authentication required', 401);
+  const user = await fetchGithubUser(token);
+  if (!user) throw new HttpError('Invalid GitHub token', 401);
+  return user;
+}
+
+async function requireAdmin(request, env) {
+  const user = await requireUser(request);
+  if (!(await isAdmin(user, request, env))) throw new HttpError('Admin access required', 403);
+  return user;
+}
+
+async function isAdminRequest(request, env) {
+  const token = getBearerToken(request);
+  if (!token) return false;
+  const user = await fetchGithubUser(token);
+  return user ? isAdmin(user, request, env) : false;
+}
+
+async function isAdmin(user, request, env) {
+  const owner = env.ADMIN_GITHUB_LOGIN || 'panda-lsy';
+  if (user.login === owner) return true;
+
+  const repoOwner = env.GITHUB_REPO_OWNER || owner;
+  const repoName = env.GITHUB_REPO_NAME || 'panda-lsy.github.io';
+  const token = getBearerToken(request);
+  if (!token) return false;
+  try {
+    const response = await fetch(
+      `${GITHUB_API}/repos/${repoOwner}/${repoName}/collaborators/${encodeURIComponent(user.login)}`,
+      {
+        headers: {
+          Accept: 'application/vnd.github.v3+json',
+          Authorization: `Bearer ${token}`,
+          'User-Agent': 'panda-lsy-blog-worker',
+        },
+      },
+    );
+    return response.status === 204;
+  } catch {
+    return false;
+  }
+}
+
+async function fetchGithubUser(token) {
+  try {
+    const response = await fetch(`${GITHUB_API}/user`, {
+      headers: {
+        Accept: 'application/vnd.github.v3+json',
+        Authorization: `Bearer ${token}`,
+        'User-Agent': 'panda-lsy-blog-worker',
+      },
+    });
+    if (!response.ok) return null;
+    return response.json();
+  } catch {
+    return null;
+  }
+}
+
+function requireDatabase(env) {
+  if (!env.DB) throw new HttpError('D1 binding DB is not configured', 503);
+  return env.DB;
+}
+
+async function readJson(request) {
+  try {
+    return await request.json();
+  } catch {
+    throw new HttpError('Invalid JSON body', 400);
+  }
+}
+
+function getBearerToken(request) {
+  const value = request.headers.get('Authorization') || '';
+  return value.replace(/^Bearer\s+/i, '').trim() || null;
+}
+
+function toInteger(value, fallback) {
+  const number = Number.parseInt(value, 10);
+  return Number.isFinite(number) ? number : fallback;
+}
+
+function toBase64(bytes) {
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+async function exchangeOAuthCode(request, env) {
+  if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) {
+    return jsonResponse({ error: 'Server misconfigured: missing OAuth secrets' }, 500);
+  }
+
+  try {
+    const { code } = await request.json();
+    if (!code) return jsonResponse({ error: 'Missing code parameter' }, 400);
+
+    const response = await fetch('https://github.com/login/oauth/access_token', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'User-Agent': 'panda-lsy-blog-worker',
+      },
+      body: JSON.stringify({
+        client_id: env.GITHUB_CLIENT_ID,
+        client_secret: env.GITHUB_CLIENT_SECRET,
+        code,
+      }),
+    });
+    const data = await response.json();
+    if (data.error) {
+      return jsonResponse({
+        error: data.error_description || data.error,
+        error_uri: data.error_uri || null,
+      }, 400);
+    }
+    return jsonResponse({ access_token: data.access_token });
+  } catch (error) {
+    return jsonResponse({ error: `Internal error: ${error.message}` }, 500);
+  }
+}
+
+function corsResponse(response) {
+  const headers = new Headers(response.headers);
+  headers.set('Access-Control-Allow-Origin', '*');
+  headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+  headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  return new Response(response.body, { status: response.status, headers });
+}
 
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
-      'Content-Type': 'application/json',
+      'Content-Type': 'application/json; charset=utf-8',
       'Access-Control-Allow-Origin': '*',
     },
   });
+}
+
+class HttpError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.status = status;
+  }
 }

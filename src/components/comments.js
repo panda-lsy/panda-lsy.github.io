@@ -1,9 +1,9 @@
-import { fetchComments, postComment, editComment, deleteComment, fetchCommentRaw } from '../api/github.js';
+import { fetchComments, postComment, editComment, deleteComment, fetchCommentRaw } from '../api/content.js';
 import { get } from '../utils/storage.js';
 import { showToast } from './toast.js';
 import { renderMarkdown } from '../utils/markdown.js';
 
-export async function renderComments(container, issueNumber) {
+export async function renderComments(container, postNumber) {
   const currentUser = get('gh_user');
   const currentLogin = currentUser?.login || null;
 
@@ -22,12 +22,12 @@ export async function renderComments(container, issueNumber) {
 
   // Load comments
   try {
-    const comments = await fetchComments(issueNumber);
+    const comments = await fetchComments(postNumber);
     if (comments.length === 0) {
       listEl.innerHTML = '<p class="comments__empty">No comments yet. Be the first to comment!</p>';
     } else {
       listEl.innerHTML = comments.map(c => renderCommentItem(c, currentLogin)).join('');
-      bindCommentActions(listEl, currentLogin, issueNumber);
+      bindCommentActions(listEl, currentLogin, postNumber);
     }
   } catch (err) {
     listEl.innerHTML = '<p class="comments__empty">Failed to load comments.</p>';
@@ -37,11 +37,11 @@ export async function renderComments(container, issueNumber) {
   // Comment form
   if (currentLogin) {
     renderWriteForm(formWrap, async (body) => {
-      const newComment = await postComment(issueNumber, body);
+      const newComment = await postComment(postNumber, body);
       const empty = listEl.querySelector('.comments__empty');
       if (empty) empty.remove();
       listEl.insertAdjacentHTML('beforeend', renderCommentItem(newComment, currentLogin));
-      bindCommentActions(listEl, currentLogin, issueNumber);
+      bindCommentActions(listEl, currentLogin, postNumber);
     });
   } else {
     formWrap.innerHTML = `
@@ -141,7 +141,7 @@ function renderCommentItem(comment, currentLogin) {
 }
 
 // --- Bind edit/delete actions ---
-function bindCommentActions(listEl, currentLogin, issueNumber) {
+function bindCommentActions(listEl, currentLogin, postNumber) {
   if (!currentLogin) return;
 
   listEl.querySelectorAll('[data-action="delete"]').forEach(btn => {
@@ -181,7 +181,7 @@ function bindCommentActions(listEl, currentLogin, issueNumber) {
           await editComment(id, newBody);
           const updated = { id, body: newBody, date: new Date().toISOString(), user: { login: currentLogin, avatar_url: get('gh_user').avatar_url } };
           item.outerHTML = renderCommentItem(updated, currentLogin);
-          bindCommentActions(listEl, currentLogin, issueNumber);
+          bindCommentActions(listEl, currentLogin, postNumber);
           showToast('Comment updated');
         }, raw, 'Update');
       } catch (err) {
