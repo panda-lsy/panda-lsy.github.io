@@ -65,10 +65,7 @@ export async function renderTimeline(app) {
 
     initScrollAnimations(app);
   } catch (err) {
-    const msg = err.message || '';
-    const hint = msg.includes('rate limit') || msg.includes('403')
-      ? 'GitHub API rate limit exceeded. <a href="#/login">Login</a> to increase the limit.'
-      : 'Could not load timeline.';
+    const hint = 'Could not load timeline.';
     body.innerHTML = `<div class="error-state"><p class="error-state__message">${hint}</p></div>`;
     console.error('Timeline error:', err);
   }
