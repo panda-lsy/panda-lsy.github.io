@@ -1,7 +1,6 @@
 import { fetchPosts } from '../api/content.js';
-import { loadSiteConfig, getSiteValue } from '../api/site-config.js';
+import { loadSiteConfig, getSiteValue, validLink } from '../api/site-config.js';
 import { featuredProjects } from '../data/featured-projects.js';
-import { milestones } from '../data/milestones.js';
 import { calendar } from '../utils/calendar.js';
 import farm from '../assets/farm.svg?raw';
 
@@ -31,23 +30,29 @@ function sectionHeader(title, url, label) {
   </div>`;
 }
 
-function projectTile({ name, icon, stack, summary, links }) {
-  const [, url] = links[0];
-  return `<a class="home-project" href="${url}" target="_blank" rel="noopener noreferrer">
+function linkAttrs(url) {
+  const target = /^https?:/i.test(url) ? ' target="_blank" rel="noopener noreferrer"' : '';
+  return `href="${escapeText(url).replaceAll('"', '&quot;')}"${target}`;
+}
+
+function projectTile({ name, source, stack, summary, url }) {
+  const icon = featuredProjects.find(p => (p.repo || p.name) === source)?.icon
+    || 'M3 5h7l2 3h9v12H3Z';
+  return `<a class="home-project" ${linkAttrs(url)}>
     <div class="home-project__top">
       <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icon}"/></svg>
-      <span>${stack}</span><span aria-hidden="true">↗</span>
+      <span>${escapeText(stack)}</span><span aria-hidden="true">${url.startsWith('#') ? '→' : '↗'}</span>
     </div>
-    <h3>${name}</h3>
-    <p>${summary}</p>
+    <h3>${escapeText(name)}</h3>
+    <p>${escapeText(summary)}</p>
   </a>`;
 }
 
 function row({ date, title, url, type }) {
-  const external = url.startsWith('https://');
-  return `<li><a href="${url}" ${external ? 'target="_blank" rel="noopener noreferrer"' : ''}>
+  if (!/^\d{4}(-\d{2}-\d{2})?$/.test(date) || !validLink(url)) return '';
+  return `<li><a ${linkAttrs(url)}>
     <time datetime="${date}">${date.replaceAll('-', '.')}</time>
-    ${type ? `<span class="home-kind">${type}</span>` : ''}
+    ${type ? `<span class="home-kind">${escapeText(type)}</span>` : ''}
     <span class="home-row-title">${escapeText(title)}</span>
   </a></li>`;
 }
@@ -71,32 +76,26 @@ export function renderHome(app) {
   const page = document.createElement('div');
   page.className = 'page home-page';
   app.append(page);
-  const projects = featuredProjects.filter(project => project.summary);
-  const activity = [...milestones].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
 
   page.innerHTML = `
     <div class="container container--wide">
       <section class="home-hero">
         <div>
-          <p class="home-handle">@panda-lsy</p>
+          <p class="home-handle"></p>
           <h1></h1>
           <p class="home-intro"></p>
-          <div class="home-links">
-            <a href="#/about">关于我 →</a>
-            <a href="https://github.com/panda-lsy" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
-            <a href="https://www.modelscope.cn/profile/mcshengxia" target="_blank" rel="noopener noreferrer">魔搭社区 ↗</a>
-          </div>
+          <div class="home-links"></div>
         </div>
         ${farm}
       </section>
       <section>
         ${sectionHeader('精选项目', '#/projects', '全部项目')}
-        <div class="home-projects">${projects.map(projectTile).join('')}</div>
+        <div class="home-projects"></div>
       </section>
       <div class="home-columns">
         <section>
           ${sectionHeader('近期动态', '#/timeline', '时间轴')}
-          <ul class="home-rows home-activity">${activity.map(row).join('')}</ul>
+          <ul class="home-rows home-activity"></ul>
         </section>
         <section class="home-posts">
           ${sectionHeader('', '#/posts', '')}
@@ -108,8 +107,16 @@ export function renderHome(app) {
 
   function applyConfig() {
     document.title = getSiteValue('siteName');
-    const name = document.querySelector('.site-header__name');
-    if (name) name.textContent = document.title;
+    page.querySelector('.home-handle').textContent = getSiteValue('heroHandle');
+    const profiles = getSiteValue('socialLinks').filter(s => s && s.placement !== 'footer' && validLink(s.url, true));
+    page.querySelector('.home-links').innerHTML = '<a href="#/about">关于我 →</a>' + profiles.map(s =>
+      `<a ${linkAttrs(s.url)}>${escapeText(s.name)} ${s.url.startsWith('#') ? '→' : '↗'}</a>`).join('');
+    const projects = page.querySelector('.home-projects');
+    projects.innerHTML = getSiteValue('homeProjects').filter(p => validLink(p?.url)).map(projectTile).join('');
+    projects.parentElement.hidden = !projects.childElementCount;
+    const activity = page.querySelector('.home-activity');
+    activity.innerHTML = getSiteValue('homeActivity').filter(Boolean).map(row).join('');
+    activity.parentElement.hidden = !activity.childElementCount;
     page.querySelector('h1').textContent = getSiteValue('heroTitle');
     page.querySelector('.home-intro').textContent = getSiteValue('heroTagline');
     page.querySelector('.home-posts h2').textContent = getSiteValue('recentTitle');
@@ -121,8 +128,8 @@ export function renderHome(app) {
   }
 
   applyConfig();
-  loadSiteConfig().then(() => {
-    if (page.isConnected) applyConfig();
-  });
+  window.addEventListener('site-config-change', applyConfig);
+  loadSiteConfig();
   showPosts(page.querySelector('.home-posts ul'));
+  return () => window.removeEventListener('site-config-change', applyConfig);
 }

@@ -3,17 +3,17 @@ import { checkAdminAccess } from '../api/auth.js';
 import { showToast } from '../components/toast.js';
 import { initAdminPosts } from '../components/admin-posts.js';
 import { initAdminComments } from '../components/admin-comments.js';
-import { refreshMusicPlayer } from '../components/music-player.js';
+import { initSiteSettings } from '../components/site-settings.js';
 import { clearUser, renderHeader } from '../components/header.js';
-import { renderFooter } from '../components/footer.js';
 import { navigate } from '../router.js';
-import { loadSiteConfig, getSiteValue, saveSiteConfig } from '../api/site-config.js';
+import { getSiteValue } from '../api/site-config.js';
 
 export async function renderAdmin(app, _, params) {
   const pat = get('gh_pat');
 
   if (!pat) {
-    navigate(params.get('tab') === 'comments' ? '/login?return=comments' : '/login');
+    const tab = params.get('tab');
+    navigate(['comments', 'settings'].includes(tab) ? '/login?return=' + tab : '/login');
     return;
   }
 
@@ -77,56 +77,7 @@ function renderDashboard(app, user, params) {
         <section class="admin-section" id="admin-posts"></section>
 
         <section class="admin-section" id="admin-comments" hidden></section>
-        <section class="admin-section" id="admin-settings" hidden>
-          <h2 class="admin-section__title">站点设置</h2>
-          <div class="admin-settings">
-            <div class="admin-settings__row">
-              <div style="flex:1">
-                <label class="admin-editor__label" for="cfg-siteName">站点名称</label>
-                <input type="text" class="input" id="cfg-siteName" placeholder="panda-lsy" />
-              </div>
-            </div>
-            <div class="admin-settings__row">
-              <div style="flex:1">
-                <label class="admin-editor__label" for="cfg-heroTitle">首页标题</label>
-                <input type="text" class="input" id="cfg-heroTitle" placeholder="你好，我是盛夏" />
-              </div>
-            </div>
-            <div class="admin-settings__row">
-              <div style="flex:1">
-                <label class="admin-editor__label" for="cfg-heroTagline">首页个人简介</label>
-                <input type="text" class="input" id="cfg-heroTagline" placeholder="首页个人简介" />
-              </div>
-            </div>
-            <div class="admin-settings__row">
-              <div style="flex:1">
-                <label class="admin-editor__label" for="cfg-recentTitle">最新文章栏目标题</label>
-                <input type="text" class="input" id="cfg-recentTitle" placeholder="最新文章" />
-              </div>
-            </div>
-            <div class="admin-settings__row">
-              <div style="flex:1">
-                <label class="admin-editor__label" for="cfg-footerText">页脚文字</label>
-                <input type="text" class="input" id="cfg-footerText" placeholder="Built with simplicity." />
-              </div>
-            </div>
-            <div class="admin-settings__row">
-              <div style="flex:1">
-                <label class="admin-editor__label" for="cfg-aboutContent">关于页面正文（Markdown）</label>
-                <textarea class="admin-editor__textarea" id="cfg-aboutContent" style="min-height:200px" placeholder="Write your about page in Markdown..."></textarea>
-              </div>
-            </div>
-            <div class="admin-settings__row">
-              <div style="flex:1">
-                <label class="admin-editor__label" for="cfg-musicPlaylistId">网易云音乐歌单 ID</label>
-                <input type="text" class="input" id="cfg-musicPlaylistId" placeholder="e.g. 123456789" />
-              </div>
-            </div>
-            <div class="admin-settings__row">
-              <button class="btn btn--primary btn--sm" id="save-config-btn">保存设置</button>
-            </div>
-          </div>
-        </section>
+        <section class="admin-section" id="admin-settings" hidden></section>
       </div>
     </div>
   `;
@@ -137,6 +88,7 @@ function renderDashboard(app, user, params) {
   else avatar.remove();
   const tabs = [...app.querySelectorAll('.admin-nav button')];
   const comments = initAdminComments(app.querySelector('#admin-comments'), user.login);
+  const settings = initSiteSettings(app.querySelector('#admin-settings'));
   let postsLoaded = false;
   function select(section) {
     for (const tab of tabs) {
@@ -145,6 +97,7 @@ function renderDashboard(app, user, params) {
       app.querySelector('#admin-' + tab.dataset.section).hidden = !selected;
     }
     if (section === 'comments') comments.refresh();
+    if (section === 'settings') settings.open();
     if (section === 'posts' && !postsLoaded) {
       postsLoaded = true;
       posts.refresh();
@@ -167,32 +120,7 @@ function renderDashboard(app, user, params) {
     navigate('/login');
   });
 
-  app.querySelector('#save-config-btn').addEventListener('click', async () => {
-    const updates = {};
-    ['siteName', 'heroTitle', 'heroTagline', 'recentTitle', 'footerText', 'aboutContent', 'musicPlaylistId'].forEach(key => {
-      const input = app.querySelector(`#cfg-${key}`);
-      if (input) updates[key] = input.value.trim();
-    });
-
-    try {
-      await saveSiteConfig(updates);
-      showToast('Settings saved');
-      // Refresh components that depend on config
-      renderHeader(document.getElementById('header-mount'));
-      renderFooter(document.getElementById('footer-mount'));
-      if (updates.musicPlaylistId !== undefined) await refreshMusicPlayer();
-    } catch (err) {
-      showToast('Failed to save: ' + err.message, 'error');
-    }
-  });
-
-  const settings = app.querySelector('#admin-settings');
-  loadSiteConfig().then(() => {
-    if (!settings.isConnected) return;
-    for (const input of settings.querySelectorAll('[id^="cfg-"]')) {
-      input.value = getSiteValue(input.id.slice(4));
-    }
-  });
+  // The settings panel keeps unsaved edits when switching tabs.
   return posts.cleanup;
 }
 

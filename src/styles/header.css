@@ -18,6 +18,8 @@
 }
 
 .site-header__brand {
+  min-width: 0;
+  margin-right: var(--space-3);
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -26,12 +28,16 @@
 }
 
 .site-header__logo {
+  flex: none;
   width: 28px;
   height: 28px;
   display: block;
 }
 
 .site-header__name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: var(--font-size-lg);
   font-weight: 700;
   letter-spacing: var(--letter-spacing-tight);
@@ -121,6 +127,7 @@
 }
 
 @media (max-width: 768px) {
+  .site-header__brand { margin-right: 0; }
   .site-header__inner {
     padding: var(--space-3) var(--container-padding);
   }

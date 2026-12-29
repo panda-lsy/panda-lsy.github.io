@@ -80,6 +80,7 @@ export function renderLogin(app, _, params) {
     setCachedUser({ login: adminUser.login, avatar_url: adminUser.avatar_url });
     renderHeader(document.getElementById('header-mount'));
     showToast(`Welcome, admin ${adminUser.login}!`);
-    window.location.hash = params.get('return') === 'comments' ? '#/admin?tab=comments' : '#/admin';
+    const section = params.get('return');
+    window.location.hash = ['settings', 'comments'].includes(section) ? '#/admin?tab=' + section : '#/admin';
   });
 }

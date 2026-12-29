@@ -5,7 +5,7 @@
 
 .home-hero {
   display: grid;
-  grid-template-columns: 1.15fr 1fr;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   align-items: center;
   gap: var(--space-8);
   margin-bottom: clamp(3rem, 6vw, 5rem);
@@ -29,6 +29,7 @@
 }
 
 .home-intro {
+  white-space: pre-line;
   max-width: 30em;
   color: var(--color-text-secondary);
   text-wrap: pretty;
@@ -78,12 +79,12 @@
 .home-heading a {
   font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
-  flex: none;
+  max-width: 50%;
 }
 
 .home-projects {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0,1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   gap: var(--space-4);
 }
 
@@ -145,6 +146,8 @@
 .home-rows time, .home-kind {
   flex: none;
 }
+.home-kind { max-width: 8em; }
+.home-columns:has(section[hidden]) { grid-template-columns: minmax(0,1fr); }
 
 .home-kind {
   font-size: var(--font-size-xs);

@@ -139,20 +139,89 @@
   border-color: var(--color-accent);
 }
 
-.admin-settings {
-  border: 1px solid var(--color-border);
-  padding: var(--space-6);
+#admin-settings .admin-section__header a { font-size: var(--font-size-sm); }
+#admin-settings .admin-section__header a:hover { text-decoration: underline; }
+.site-settings fieldset { min-width: 0; border: 0; }
+.settings-layout {
+  display: grid;
+  grid-template-columns: 11rem minmax(0,1fr);
+  gap: clamp(2rem, 6vw, 5rem);
+  padding-bottom: var(--space-8);
 }
-
-.admin-settings__row {
-  display: flex;
-  align-items: flex-end;
+.settings-nav {
+  display: grid;
+  align-self: start;
+  position: sticky;
+  top: 6rem;
+  gap: var(--space-2);
+}
+.settings-nav .btn { justify-content: flex-start; padding: var(--space-3) var(--space-4); }
+.settings-nav [aria-pressed="true"] {
+  background: var(--color-inverse-bg);
+  color: var(--color-inverse-text);
+  border-color: var(--color-inverse-bg);
+}
+.settings-panels h3 { font-size: var(--font-size-xl); }
+.settings-panels { scroll-margin-top: 6rem; }
+.settings-hint, .settings-loading:not(:empty), .settings-controls span {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+.settings-hint { margin: var(--space-2) 0 var(--space-6); }
+.settings-loading:not(:empty) { margin-bottom: var(--space-4); }
+.settings-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
   gap: var(--space-4);
-  margin-bottom: var(--space-4);
 }
-
-.admin-settings__row:last-child {
-  margin-bottom: 0;
+.settings-fields label { display: block; font-size: var(--font-size-sm); }
+.settings-fields label:has(textarea, [name="title"], [name="url"]) { grid-column: 1/-1; }
+.settings-fields .input {
+  display: block;
+  margin-top: var(--space-2);
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+  border-radius: 0;
+  scroll-margin-block: 8rem;
+}
+.settings-fields textarea { resize: vertical; line-height: 1.75; }
+.settings-entry { padding-block: var(--space-6); border-top: 1px solid var(--color-border); }
+.settings-entry-actions, .settings-tools, .settings-controls {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  flex-wrap: wrap;
+}
+.settings-tools { margin-bottom: var(--space-4); }
+.settings-tools select { flex: 1 1 14rem; width: auto; min-width: 0; font-size: var(--font-size-sm); }
+.settings-entry-actions { margin-bottom: var(--space-3); }
+.settings-entry-actions span {
+  margin-right: auto;
+  color: var(--color-text-secondary);
+  font: var(--font-size-sm) var(--font-mono);
+}
+.site-settings .btn:disabled { cursor: default; opacity: .45; }
+.settings-controls {
+  position: sticky;
+  bottom: 0;
+  background: var(--color-bg);
+  border-top: 1px solid var(--color-border);
+  padding-block: var(--space-4);
+  justify-content: flex-end;
+}
+.has-player .settings-controls { bottom: 5rem; }
+.settings-controls span { margin-right: auto; }
+@media (max-width: 768px) {
+  .settings-layout { display: block; }
+  .settings-nav {
+    position: static;
+    grid-template-columns: repeat(auto-fit, minmax(5.25rem,1fr));
+    margin-bottom: var(--space-6);
+  }
+  .settings-nav .btn { justify-content: center; padding: var(--space-2) 0; }
+  .settings-fields { grid-template-columns: minmax(0,1fr); }
+  .settings-tools select, .settings-controls span { flex-basis: 100%; }
+  .settings-entry-actions .btn { padding-inline: var(--space-2); }
 }
 
 .admin-topbar {
@@ -199,7 +268,6 @@
 .admin-nav button[aria-pressed="true"] { font-weight: 600; }
 .admin-dashboard .btn::after { content: none; }
 .admin-dashboard .btn { min-height: 38px; white-space: nowrap; }
-.admin-dashboard .admin-settings { margin-top: var(--space-6); }
 .moderation-count {
   font: var(--font-size-sm) var(--font-mono);
   color: var(--color-text-secondary);
@@ -261,7 +329,6 @@
   .admin-post-filters { display: grid; grid-template-columns: minmax(0, 1fr); }
   .admin-post-search { display: grid; grid-template-columns: minmax(0, 1fr) 35%; }
   .admin-post-search .input { width: 100%; max-width: none; font-size: 1rem; }
-  .admin-settings { padding: var(--space-3); }
 }
 @media (max-width: 480px) {
   .admin-post-search { grid-template-columns: minmax(0, 1fr); }

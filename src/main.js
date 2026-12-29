@@ -30,6 +30,7 @@ import { renderTimeline } from './pages/timeline.js';
 import { renderAbout } from './pages/about.js';
 import { renderProjects } from './pages/projects.js';
 import { initMusicPlayer } from './components/music-player.js';
+import { getSiteValue, loadSiteConfig } from './api/site-config.js';
 
 addRoute(/^\/$/, renderHome);
 addRoute(/^\/posts$/, renderPosts);
@@ -54,6 +55,21 @@ function bootstrap() {
 
   renderHeader(document.getElementById('header-mount'));
   renderFooter(document.getElementById('footer-mount'));
+  window.addEventListener('site-config-change', ({ detail }) => {
+    const name = getSiteValue('siteName');
+    const brand = document.querySelector('.site-header__name');
+    if (brand) brand.textContent = name;
+    const suffix = ' - ' + detail.previousName;
+    if (document.title.endsWith(suffix)) document.title = document.title.slice(0, -suffix.length) + ' - ' + name;
+    renderFooter(document.getElementById('footer-mount'));
+  });
+  window.addEventListener('storage', e => {
+    if (e.key === 'site_config_cache') loadSiteConfig();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) loadSiteConfig();
+  });
+  if (location.hash && location.hash !== '#/') loadSiteConfig();
   initRouter();
   initMusicPlayer(document.getElementById('music-player-mount'));
 }

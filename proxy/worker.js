@@ -365,34 +365,67 @@ async function handleComment(request, env, db, rawId) {
   throw new HttpError('Method not allowed', 405);
 }
 
+function validateConfigChanges(changes) {
+  if (!changes || typeof changes !== 'object' || Array.isArray(changes)) {
+    throw new HttpError('设置格式无效', 400);
+  }
+  const lists = {
+    homeProjects: ['name', 'summary', 'stack', 'url', 'source'],
+    homeActivity: ['title', 'date', 'type', 'url'],
+    socialLinks: ['name', 'url', 'placement'],
+  };
+  const strings = ['siteName', 'heroHandle', 'heroTitle', 'heroTagline', 'recentTitle', 'recentLink',
+    'friendsTitle', 'friendsLinks', 'footerText', 'aboutContent', 'musicPlaylistId'];
+  for (const [key, value] of Object.entries(changes)) {
+    if (strings.includes(key) && typeof value === 'string') continue;
+    if (!Object.hasOwn(lists, key)) throw new HttpError('设置字段无效', 400);
+    if (value === null) continue;
+    if (!Array.isArray(value)) throw new HttpError('列表格式无效', 400);
+    for (const item of value) {
+      if (!item || lists[key].some(field => typeof item[field] !== 'string') ||
+          !(item.title || item.name)?.trim()) throw new HttpError('请填写完整的条目信息', 400);
+      const url = item.url;
+      const email = key === 'socialLinks' && /^mailto:[^\s@]+@[^\s@]+$/i.test(url);
+      const internal = /^#\/[a-z0-9/?&=_.%+-]*$/i.test(url);
+      const web = /^https?:\/\//i.test(url) && URL.canParse(url);
+      if (!web && !internal && !email) throw new HttpError('链接格式无效', 400);
+      if (key === 'socialLinks' && !['home', 'footer', 'both'].includes(item.placement)) {
+        throw new HttpError('请选择社交链接显示位置', 400);
+      }
+      if (key === 'homeActivity' && !/^\d{4}(-\d{2}-\d{2})?$/.test(item.date)) {
+        throw new HttpError('动态日期格式无效', 400);
+      }
+    }
+  }
+}
+
 async function handleConfig(request, env, db) {
-  if (request.method === 'GET') {
-    const row = await db.prepare('SELECT config_json FROM site_config WHERE id = 1').first();
-    if (!row) return jsonResponse({});
-    try {
-      return jsonResponse(JSON.parse(row.config_json || '{}'));
-    } catch {
-      return jsonResponse({});
-    }
-  }
-
-  if (request.method === 'PUT') {
-    await requireAdmin(request, env);
+  const method = request.method;
+  if (!['GET', 'PUT', 'PATCH'].includes(method)) throw new HttpError('Method not allowed', 405);
+  if (method !== 'GET') await requireAdmin(request, env);
+  const row = await db.prepare('SELECT config_json, updated_at FROM site_config WHERE id = 1').first();
+  let config = row ? JSON.parse(row.config_json) : {};
+  let revision = row?.updated_at ?? null;
+  const versioned = new URL(request.url).searchParams.has('versioned') || method === 'PATCH';
+  if (method !== 'GET') {
     const data = await readJson(request);
-    if (!data || Array.isArray(data) || typeof data !== 'object') {
-      throw new HttpError('Config must be an object', 400);
-    }
-    const config = { ...data };
-    const now = new Date().toISOString();
-    await db.prepare(`
-      INSERT INTO site_config (id, config_json, updated_at)
-      VALUES (1, ?, ?)
+    const changes = method === 'PATCH' ? data?.changes : data;
+    validateConfigChanges(changes);
+    const conflict = '设置已在其他窗口更新，请重新加载后再保存。';
+    if (method === 'PATCH' && data.revision !== revision) throw new HttpError(conflict, 409);
+    config = { ...config, ...changes };
+    const now = new Date(Math.max(Date.now(), (Date.parse(revision) || 0) + 1)).toISOString();
+    const saved = await db.prepare(`
+      INSERT INTO site_config (id, config_json, updated_at) VALUES (1, ?, ?)
       ON CONFLICT(id) DO UPDATE SET config_json = excluded.config_json, updated_at = excluded.updated_at
-    `).bind(JSON.stringify(config), now).run();
-    return jsonResponse(config);
+      WHERE site_config.updated_at = ?
+    `).bind(JSON.stringify(config), now, revision).run();
+    if (!saved.meta.changes) throw new HttpError(conflict, 409);
+    revision = now;
   }
-
-  throw new HttpError('Method not allowed', 405);
+  const response = jsonResponse(versioned ? { config, revision } : config);
+  response.headers.set('Cache-Control', 'no-store');
+  return response;
 }
 
 async function handleUpload(request, env) {

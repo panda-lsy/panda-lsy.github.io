@@ -5,7 +5,7 @@ import { featuredProjects } from '../data/featured-projects.js';
 
 const GITHUB = `https://github.com/${REPO_OWNER}`;
 
-const MORE = [
+export const MORE = [
   {
     name: 'ChainGuard · 链智护',
     desc: '面向 AI 训练数据的版权保护系统，支持作品登记、图像特征提取和侵权检测，提供 Web、Windows 与 Android 客户端。',

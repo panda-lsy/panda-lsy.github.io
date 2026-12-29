@@ -16,6 +16,7 @@ async function request(path, { method = 'GET', body, auth = false } = {}) {
 
   const response = await fetch(`${API_ROOT}${path}`, {
     method,
+    cache: path.startsWith('/config') ? 'no-store' : 'default',
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -88,8 +89,12 @@ export async function fetchConfig() {
   return request('/config');
 }
 
-export async function saveConfig(config) {
-  return request('/config', { method: 'PUT', body: config, auth: true });
+export async function fetchConfigSnapshot() {
+  return request('/config?versioned=1');
+}
+
+export async function saveConfig(changes, revision) {
+  return request('/config', { method: 'PATCH', body: { changes, revision }, auth: true });
 }
 
 export async function uploadImage(file) {
