@@ -110,10 +110,10 @@ export async function fetchComments(postNumber) {
   return request(`/posts/${encodeURIComponent(postNumber)}/comments`);
 }
 
-export async function postComment(postNumber, body) {
+export async function postComment(postNumber, body, parentId = null) {
   return request(`/posts/${encodeURIComponent(postNumber)}/comments`, {
     method: 'POST',
-    body: { body },
+    body: { body, parentId },
     auth: true,
   });
 }
@@ -126,9 +126,11 @@ export async function editComment(commentId, body) {
   });
 }
 
-export async function fetchCommentRaw(commentId) {
-  const comment = await request(`/comments/${encodeURIComponent(commentId)}`);
-  return comment.body || '';
+export async function setCommentLike(commentId, liked) {
+  return request(`/comments/${encodeURIComponent(commentId)}/like`, {
+    method: liked ? 'PUT' : 'DELETE',
+    auth: true,
+  });
 }
 
 export async function deleteComment(commentId) {

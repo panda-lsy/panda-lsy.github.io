@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "scripts": { "test": "node --test tests/comments.test.mjs" },
+  "devDependencies": {
+    "miniflare": "4.20260526.0",
+    "wrangler": "4.95.0"
+  }
+}

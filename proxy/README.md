@@ -3,13 +3,16 @@
 这个 Worker 同时提供：
 
 - `/api/posts`：帖子列表、详情、创建、编辑、关闭/重新打开
-- `/api/posts/:id/comments`：评论列表和发表评论
+- `/api/posts/:id/comments`：评论列表和发表评论，可传 `parentId` 回复同一篇文章内的评论
+- `/api/comments/:id/like`：登录后使用 PUT 点赞、DELETE 取消点赞
 - `/api/comments/:id`：评论编辑、删除
 - `/api/config`：站点配置
 - `/api/uploads`：图片上传到已绑定的 Cloudflare R2 bucket `image-gen-assets`
 - `/`：保留原有 GitHub OAuth code exchange 接口
 
 ## 初始化 D1
+
+在 `proxy` 目录执行 `npm ci` 安装本地开发工具，`npm test` 使用隔离的 D1 和模拟 GitHub 用户运行评论测试。上线评论功能前先应用 `0003_comment_threads.sql`，再发布 Worker。
 
 先创建数据库：
 

@@ -79,6 +79,8 @@ async function handleApi(request, env, url) {
   }
 
   if (parts[0] === 'comments' && parts[1]) {
+    if (parts.length === 3 && parts[2] === 'like') return handleLike(request, db, parts[1]);
+    if (parts.length !== 2) throw new HttpError('Not found', 404);
     return handleComment(request, env, db, parts[1]);
   }
 
@@ -215,46 +217,84 @@ async function handlePost(request, env, db, post) {
 }
 
 async function handlePostComments(request, env, db, post) {
+  if (post.state !== 'open' || post.is_draft) throw new HttpError('Post not found', 404);
   if (request.method === 'GET') {
+    const token = getBearerToken(request);
+    const viewer = token ? await fetchGithubUser(token) : null;
     const result = await db.prepare(`
-      SELECT * FROM comments
-      WHERE post_id = ? AND deleted_at IS NULL
-      ORDER BY datetime(created_at) ASC, id ASC
-    `).bind(post.id).all();
-    return jsonResponse((result.results || []).map(toComment));
+      SELECT c.*,
+        (SELECT COUNT(*) FROM comment_likes WHERE comment_id = c.id) AS likes,
+        EXISTS(SELECT 1 FROM comment_likes WHERE comment_id = c.id AND github_id = ?) AS liked
+      FROM comments c
+      WHERE c.post_id = ? AND c.deleted_at IS NULL
+      ORDER BY datetime(c.created_at) ASC, c.id ASC
+    `).bind(viewer?.id ?? null, post.id).all();
+    const response = jsonResponse(result.results.map(toComment));
+    response.headers.set('Cache-Control', 'private, no-store');
+    return response;
   }
 
   if (request.method === 'POST') {
     const user = await requireUser(request);
-    if (post.state !== 'open' || post.is_draft) throw new HttpError('Post not found', 404);
     const data = await readJson(request);
     const body = String(data.body || '').trim();
     if (!body) throw new HttpError('Comment body is required', 400);
+    const parent = data.parentId ?? null;
+    if (parent !== null && (!Number.isSafeInteger(parent) || parent < 1)) {
+      throw new HttpError('Invalid parent comment', 400);
+    }
 
     const now = new Date().toISOString();
-    const result = await db.prepare(`
+    const comment = await db.prepare(`
       INSERT INTO comments
-        (post_id, body, author_login, avatar_url, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `).bind(post.id, body, user.login, user.avatar_url || '', now, now).run();
-    const comment = await db.prepare('SELECT * FROM comments WHERE id = ?').bind(result.meta.last_row_id).first();
+        (post_id, body, author_login, avatar_url, created_at, updated_at, parent_id)
+      SELECT ?, ?, ?, ?, ?, ?, ?
+      WHERE ? IS NULL OR EXISTS (
+        SELECT 1 FROM comments WHERE id = ? AND post_id = ? AND deleted_at IS NULL
+      )
+      RETURNING *
+    `).bind(post.id, body, user.login, user.avatar_url || '', now, now, parent, parent, parent, post.id).first();
+    if (!comment) throw new HttpError('Parent comment not found', 404);
     return jsonResponse(toComment(comment), 201);
   }
 
   throw new HttpError('Method not allowed', 405);
 }
 
+async function handleLike(request, db, rawId) {
+  if (!['PUT', 'DELETE'].includes(request.method)) throw new HttpError('Method not allowed', 405);
+  const id = Number(rawId);
+  if (!Number.isSafeInteger(id) || id < 1) throw new HttpError('Invalid comment id', 400);
+  const user = await requireUser(request);
+  const visible = `SELECT c.id FROM comments c JOIN posts p ON p.id = c.post_id
+    WHERE c.id = ? AND c.deleted_at IS NULL AND p.state = 'open' AND p.is_draft = 0`;
+  const write = request.method === 'PUT'
+    ? db.prepare(`INSERT OR IGNORE INTO comment_likes (github_id, comment_id) SELECT ?, id FROM (${visible})`)
+    : db.prepare(`DELETE FROM comment_likes WHERE github_id = ? AND comment_id IN (${visible})`);
+  const [, state] = await db.batch([
+    write.bind(user.id, id),
+    db.prepare(`
+      SELECT (SELECT COUNT(*) FROM comment_likes WHERE comment_id = ?) AS likes,
+        EXISTS(SELECT 1 FROM comment_likes WHERE comment_id = ? AND github_id = ?) AS liked
+      FROM (${visible})
+    `).bind(id, id, user.id, id),
+  ]);
+  const row = state.results[0];
+  if (!row) throw new HttpError('Comment not found', 404);
+  return jsonResponse({ likes: row.likes, liked: Boolean(row.liked) });
+}
+
 async function handleComment(request, env, db, rawId) {
   const id = toInteger(rawId, 0);
   if (!id) throw new HttpError('Invalid comment id', 400);
-  const comment = await db.prepare('SELECT * FROM comments WHERE id = ?').bind(id).first();
+  const comment = await db.prepare(`SELECT c.* FROM comments c JOIN posts p ON p.id = c.post_id
+    WHERE c.id = ? AND p.state = 'open' AND p.is_draft = 0`).bind(id).first();
   if (!comment || comment.deleted_at) throw new HttpError('Comment not found', 404);
 
   if (request.method === 'GET') return jsonResponse(toComment(comment));
 
   const user = await requireUser(request);
-  const admin = await isAdmin(user, request, env);
-  if (comment.author_login !== user.login && !admin) throw new HttpError('Forbidden', 403);
+  if (comment.author_login !== user.login && !(await isAdmin(user, request, env))) throw new HttpError('Forbidden', 403);
 
   if (request.method === 'PATCH') {
     const data = await readJson(request);
@@ -268,8 +308,10 @@ async function handleComment(request, env, db, rawId) {
 
   if (request.method === 'DELETE') {
     const now = new Date().toISOString();
-    await db.prepare('UPDATE comments SET deleted_at = ?, updated_at = ? WHERE id = ?')
-      .bind(now, now, id).run();
+    await db.batch([
+      db.prepare('UPDATE comments SET deleted_at = ?, updated_at = ? WHERE id = ?').bind(now, now, id),
+      db.prepare('DELETE FROM comment_likes WHERE comment_id = ?').bind(id),
+    ]);
     return new Response(null, { status: 204 });
   }
 
@@ -368,8 +410,8 @@ async function handleMedia(request, env, url) {
 async function findPost(db, identifier) {
   const number = toInteger(identifier, 0);
   if (!number) return null;
-  return db.prepare('SELECT * FROM posts WHERE id = ? OR legacy_issue_number = ? LIMIT 1')
-    .bind(number, number).first();
+  return db.prepare('SELECT * FROM posts WHERE id = ? OR legacy_issue_number = ? ORDER BY (id = ?) DESC LIMIT 1')
+    .bind(number, number, number).first();
 }
 
 function toPost(row) {
@@ -393,6 +435,9 @@ function toPost(row) {
 function toComment(row) {
   return {
     id: row.id,
+    parentId: row.parent_id ?? null,
+    likes: row.likes ?? 0,
+    liked: Boolean(row.liked),
     body: row.body,
     date: row.created_at,
     user: {

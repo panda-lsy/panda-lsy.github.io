@@ -28,7 +28,6 @@ export async function renderAuthCallback(app, _, params) {
     });
 
     const data = await res.json();
-    console.log('[OAuth] Proxy response:', { status: res.status, data: { ...data, access_token: data.access_token ? data.access_token.slice(0, 8) + '...' : undefined } });
 
     if (!res.ok || data.error) {
       throw new Error(data.error || `Proxy returned ${res.status}`);
@@ -40,7 +39,6 @@ export async function renderAuthCallback(app, _, params) {
     // Validate token
     set('gh_pat', token);
     const user = await verifyPat(token);
-    console.log('[OAuth] verifyPat result:', user ? { login: user.login, avatar_url: user.avatar_url?.slice(0, 30) + '...' } : null);
 
     if (!user || !user.login) {
       throw new Error('Token validation failed - the token may lack user permissions');
@@ -49,7 +47,12 @@ export async function renderAuthCallback(app, _, params) {
     setCachedUser({ login: user.login, avatar_url: user.avatar_url });
     renderHeader(document.getElementById('header-mount'));
     showToast(`Welcome, ${user.login}!`);
-    navigate('/user');
+    let destination = '/user';
+    try {
+      const draft = JSON.parse(sessionStorage.getItem('comment-return'));
+      if (/^#\/posts\/\d+(?:\?[^#]*)?$/.test(draft?.path)) destination = draft.path;
+    } catch { /* Storage may be disabled. */ }
+    navigate(destination);
   } catch (err) {
     console.error('[OAuth] Full error:', err);
     showToast('Authentication failed: ' + err.message, 'error');
