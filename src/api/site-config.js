@@ -5,11 +5,11 @@ import defaultAbout from '../data/about.md?raw';
 
 const DEFAULTS = {
   siteName: 'panda-lsy',
-  heroTitle: 'panda-lsy',
-  heroTagline: 'Thoughts, code, and everything in between.',
-  recentTitle: 'Recent Posts',
-  recentLink: 'View all',
-  friendsTitle: 'Friends',
+  heroTitle: '你好，我是盛夏',
+  heroTagline: '我写跨平台应用，也在自己的电脑上跑 AI。这里记录我怎么做游戏启动器、画分子结构，偶尔也聊聊比赛和开源。',
+  recentTitle: '最新文章',
+  recentLink: '全部文章',
+  friendsTitle: '友情链接',
   friendsLinks: JSON.stringify([
     { name: '阈启科技', url: 'http://limnov.com/' }
   ]),

@@ -146,3 +146,26 @@
     display: none;
   }
 }
+
+@media (max-width: 560px) {
+  .site-header__inner {
+    padding-inline: var(--space-3);
+    gap: var(--space-3);
+  }
+
+  .site-header__nav {
+    flex: 1;
+    justify-content: space-between;
+    gap: var(--space-1);
+  }
+
+  .site-header__link[href="#/"] {
+    display: none;
+  }
+
+  .site-header__link, .site-header__login-btn {
+    text-transform: none;
+    font-size: var(--font-size-xs);
+    letter-spacing: 0;
+  }
+}

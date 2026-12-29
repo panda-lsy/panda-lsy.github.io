@@ -89,19 +89,19 @@ async function renderDashboard(app, user) {
             <div class="admin-settings__row">
               <div style="flex:1">
                 <label class="admin-editor__label">Hero Title</label>
-                <input type="text" class="input" id="cfg-heroTitle" placeholder="panda-lsy" />
+                <input type="text" class="input" id="cfg-heroTitle" placeholder="你好，我是盛夏" />
               </div>
             </div>
             <div class="admin-settings__row">
               <div style="flex:1">
                 <label class="admin-editor__label">Hero Tagline</label>
-                <input type="text" class="input" id="cfg-heroTagline" placeholder="Thoughts, code, and everything in between." />
+                <input type="text" class="input" id="cfg-heroTagline" placeholder="首页个人简介" />
               </div>
             </div>
             <div class="admin-settings__row">
               <div style="flex:1">
                 <label class="admin-editor__label">Recent Posts Title</label>
-                <input type="text" class="input" id="cfg-recentTitle" placeholder="Recent Posts" />
+                <input type="text" class="input" id="cfg-recentTitle" placeholder="最新文章" />
               </div>
             </div>
             <div class="admin-settings__row">

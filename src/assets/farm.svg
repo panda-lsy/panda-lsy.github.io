@@ -1,0 +1,40 @@
+<svg class="home-farm" viewBox="0 0 460 268" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <pattern id="field-hatch" width="5" height="5" patternUnits="userSpaceOnUse">
+      <path d="M0 5 5 0" stroke="currentColor" stroke-width=".8"/>
+    </pattern>
+    <g id="fir">
+      <path fill="var(--color-bg)" d="M0 0-10 24-5 22-15 41-9 39-19 60 0 57 19 60 9 39 15 41 5 22 10 24Z"/>
+      <path d="M0 14V72M0 29-5 24M0 39 7 32M0 49-9 41M0 53 10 46"/>
+    </g>
+    <path id="seedling" d="M0 0v-6q-7 0-8-7 8 1 8 7 1-9 8-9-1 8-8 9"/>
+    <g id="row">
+      <use href="#seedling"/><use href="#seedling" x="24"/><use href="#seedling" x="48"/><use href="#seedling" x="72"/>
+    </g>
+  </defs>
+  <g fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="318" cy="70" r="38" fill="url(#field-hatch)" stroke-width="1"/>
+    <path d="M40 75h78m-56-8h37m258-14h48m-36-7h16M130 39q8-2 12 6 3-9 12-10m10 20q6-2 10 4 2-7 9-8"/>
+    <path fill="var(--color-bg)" d="M21 146 97 95l36 21 94-71 52 50 36-26 72 57 39 11v37H21" stroke="none"/>
+    <path d="M21 146 97 95l36 21m-18 14 112-85 52 50m-32 23 68-49 72 57 39 11M189 74l19-3 4 9 16-17 15 13 7-8M294 85l12 2 8-6 12 12 4-12M80 107l15-1 8 7 6-10"/>
+    <path d="M9 163q106-40 228 2t209-5M245 160q95-45 192-5"/>
+    <use href="#fir" transform="translate(76 103) scale(.97)"/>
+    <use href="#fir" transform="translate(49 129) scale(.75)"/>
+    <use href="#fir" transform="translate(370 100) scale(1.13)"/>
+    <use href="#fir" transform="translate(400 126) scale(.8)"/>
+    <use href="#fir" transform="translate(343 121) scale(.89)"/>
+    <path fill="var(--color-bg)" d="M107 187v-54l48-47h104l48 47v54Z"/>
+    <path fill="url(#field-hatch)" d="M155 86h104l55 50H206Z"/>
+    <path stroke-width="3" d="m99 138 56-52h104l55 50H206l-51-50"/>
+    <path d="M206 136v50m-98-43h96m-96 9h96m-96 9h96m-96 9h96m-96 9h96M152 86l5-9m-11 0h21"/>
+    <path fill="currentColor" d="M135 187v-38h41v38M207 137h99v5h-99z"/>
+    <path stroke="var(--color-bg)" d="M139 153l33 31m0-31-33 31m16-33v34"/>
+    <circle cx="155" cy="121" r="10"/>
+    <path d="M145 121h20m-10-10v20m72 21h20v20h-20zm10 0v20m-10-10h20m21-10h20v20h-20zm10 0v20m-10-10h20"/>
+    <path d="M19 187h420M57 200h70m-49 8H34m158-8h37m-86-13c-4 17-50 12-46 37 2 11 23 15 41 19m30-56c1 18-44 24-28 35 8 6 45 5 54 21M57 243h301"/>
+    <path d="M247 207h139l33 26H210Zm-16 12h169" fill="var(--color-bg)"/>
+    <use href="#row" x="263" y="206"/><use href="#row" x="287" y="229"/>
+    <use href="#seedling" x="359" y="206"/><use href="#seedling" x="263" y="229"/><use href="#seedling" x="383" y="229"/>
+    <path d="m54 231-4-7m4 7 4-11m10 9 2-4m348-51 3-6m-3 6-4-4M197 221l3-6m-3 6-5-6"/>
+  </g>
+</svg>

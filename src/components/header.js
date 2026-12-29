@@ -35,7 +35,7 @@ export function renderHeader(mount) {
 
   headerEl.innerHTML = `
     <div class="site-header__inner">
-      <a href="#/" class="site-header__brand">
+      <a href="#/" aria-label="首页" class="site-header__brand">
         <img class="site-header__logo" src="${iconSrc}" alt="logo" />
         <span class="site-header__name">${escHtml(getSiteValue('siteName'))}</span>
       </a>

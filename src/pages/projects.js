@@ -1,57 +1,9 @@
 import { REPO_OWNER, REPO_NAME } from '../api/config.js';
 import { getSiteValue } from '../api/site-config.js';
 import { get, set } from '../utils/storage.js';
+import { featuredProjects } from '../data/featured-projects.js';
 
 const GITHUB = `https://github.com/${REPO_OWNER}`;
-const FEATURED = [
-  {
-    name: 'SVL · 星露谷物语启动器',
-    repo: 'SVL-StardewValleyLauncher', stars: 19,
-    stack: 'Avalonia · .NET 10',
-    icon: 'M12 22v-8M12 16C6 16 3 13 3 7c6 0 9 3 9 9ZM12 12C12 6 15 3 21 3c0 6-3 9-9 9ZM7 22h10',
-    desc: '在 Windows、macOS 和 Linux 上管理多套游戏实例、Mod 和整合包。桌面新版已开放预览，Android 版正在真机测试中。',
-    links: [['官网', 'https://svl.qzz.io/'], ['使用手册', 'https://wiki.svl.qzz.io/']],
-  },
-  {
-    name: 'ClearSky · 晴空',
-    repo: 'ClearSky', stars: 1,
-    stack: 'ASR · TTS',
-    icon: 'M2 10v4m4-8v12m4-15v18m4-13v8m4-11v14m4-9v4',
-    desc: '基于 OpenSky 二次开发的桌面语音助手。用自定义唤醒词和本地声纹识别启动对话，支持离线中英文识别与语音播报。',
-    links: [['项目主页', 'https://shengxia.me/ClearSky/']],
-  },
-  {
-    name: 'ChemVision',
-    repo: 'ChemVision', stars: 2,
-    stack: 'Flutter · Dart',
-    icon: 'M3 7l8-4 8 4v9l-8 5-8-5ZM6 9v5m5 4 5-3m-5-9 5 3m3-2 3-2',
-    desc: '输入化合物名称或导入结构图片，得到可编辑的分子结构。通过 SMILES 连接化学数据库、结构编辑器和 AI 辅导工具。',
-    links: [['在线体验', 'https://chemvision.qzz.io/'], ['部署笔记', '#/posts/2']],
-  },
-  {
-    name: 'LocalPulse Edge',
-    repo: 'localpulse-edge', stars: 0,
-    stack: 'OpenVINO · MCP',
-    icon: 'M2 12h5l3-9 4 18 3-9h5',
-    desc: '在 Intel AI PC 上用 NPU 初筛 588 条评论，交给 GPU 深度复核其中 48 条。获英特尔 × 魔搭智能体技能创新大赛优胜奖。',
-    links: [['魔搭 Skill', 'https://www.modelscope.cn/skills/mcshengxia/localpulse-edge'], ['技术实践', '#/posts/5'], ['决赛记录', '#/posts/4']],
-  },
-  {
-    name: '赛事通',
-    repo: 'saishi-tong', stars: 0,
-    stack: 'SearchPro · SQLite',
-    icon: 'M3 5h18v16H3ZM7 3v4m10-4v4M3 10h18M9 15l2 2 4-4',
-    desc: '用元宝搜索发现开发者赛事和技术征文，核对官网与截止日期后整理成中文赛历。可按关键词、举办形式和地区筛选。',
-    links: [['查看赛历', 'https://competition.shengxia.me/'], ['开发记录', '#/posts/6']],
-  },
-  {
-    name: '赛博折磨王',
-    stack: 'Three.js · Rapier',
-    icon: 'M12 2l9 5v10l-9 5-9-5V7ZM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5',
-    desc: '把“证明你是人类”做成十二道 3D 物理谜题。用 Lux3D 生成场景模型，让玩家凭空间直觉和物理常识闯关。',
-    links: [['魔搭创空间', 'https://www.modelscope.cn/studios/mcshengxia/are-you-human-3d']],
-  },
-];
 
 const MORE = [
   {
@@ -167,7 +119,7 @@ export function renderProjects(app) {
         </header>
         <section>
           <h2>精选项目</h2>
-          <div class="projects-grid">${FEATURED.map(card).join('')}</div>
+          <div class="projects-grid">${featuredProjects.map(card).join('')}</div>
         </section>
         <section>
           <h2>更多项目与文档</h2>

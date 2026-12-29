@@ -1,10 +1,7 @@
 import { fetchPosts } from '../api/content.js';
 import { getSiteValue } from '../api/site-config.js';
 import { milestones } from '../data/milestones.js';
-
-const calendar = new Intl.DateTimeFormat('sv-SE', {
-  timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
-});
+import { calendar } from '../utils/calendar.js';
 
 async function loadArticles() {
   const articles = new Map();
