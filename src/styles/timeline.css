@@ -1,10 +1,51 @@
-/* Timeline */
-.timeline-header {
-  margin-bottom: var(--space-12);
+.timeline-page {
+  padding-top: calc(var(--space-24) + var(--space-4));
 }
 
-.timeline-header__title {
-  font-size: var(--font-size-2xl);
+.timeline-header {
+  margin-bottom: var(--space-8);
+}
+
+.timeline-header h1 {
+  font-size: clamp(2rem, 5vw, 3rem);
+}
+
+.timeline-filters {
+  margin-top: var(--space-6);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.timeline-filters button {
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text-secondary);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.timeline-filters button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+.timeline-filters button:enabled:hover {
+  border-color: var(--color-accent);
+}
+
+.timeline-filters button[aria-pressed="true"] {
+  color: var(--color-inverse-text);
+  background: var(--color-inverse-bg);
+  border-color: var(--color-inverse-bg);
+}
+
+.timeline-status:not(:empty) {
+  margin-top: var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
 }
 
 .timeline {
@@ -25,7 +66,7 @@
 
 /* Year-Month group */
 .timeline__group {
-  margin-bottom: var(--space-10);
+  margin-bottom: var(--space-8);
   position: relative;
 }
 
@@ -48,12 +89,10 @@
   border: 2px solid var(--color-accent);
 }
 
-.timeline__date {
-  font-size: var(--font-size-sm);
+.timeline__marker {
+  font-size: var(--font-size-lg);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: var(--letter-spacing-wide);
-  color: var(--color-text-muted);
+  color: var(--color-text);
 }
 
 /* Items */
@@ -75,7 +114,7 @@
   position: relative;
 }
 
-.timeline__item:hover {
+.timeline__item:is(:hover, :focus-visible) {
   background: var(--color-surface);
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
@@ -99,10 +138,11 @@
 }
 
 .timeline__day {
-  font-size: var(--font-size-2xl);
-  font-weight: 700;
-  color: var(--color-text-muted);
-  line-height: 1;
+  font-size: var(--font-size-xl);
+  font-weight: 600;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
   min-width: 2.5rem;
   text-align: center;
   flex-shrink: 0;
@@ -112,25 +152,47 @@
 .timeline__content {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.timeline__type,
+.timeline__arrow {
+  color: var(--color-text-secondary);
+}
+
+.timeline__type {
+  font-size: var(--font-size-xs);
+  letter-spacing: var(--letter-spacing-wide);
+  display: block;
+  margin-bottom: var(--space-1);
 }
 
 .timeline__title {
   font-size: var(--font-size-base);
   font-weight: 600;
   margin-bottom: var(--space-1);
-  line-height: var(--line-height-tight);
+  line-height: 1.5;
 }
 
 .timeline__excerpt {
   font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
   display: -webkit-box;
-  -webkit-line-clamp: 1;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
 @media (max-width: 768px) {
+  .timeline-page {
+    padding-top: var(--space-24);
+  }
+
+  .timeline-filters {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+
   .timeline {
     padding-left: var(--space-6);
   }
@@ -151,5 +213,12 @@
   .timeline__day {
     font-size: var(--font-size-xl);
     min-width: 2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timeline__item:is(:hover, :focus-visible) {
+    transition: none;
+    transform: none;
   }
 }
