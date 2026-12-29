@@ -8,6 +8,7 @@ import './styles/components.css';
 import './styles/home.css';
 import './styles/posts.css';
 import './styles/admin.css';
+import './styles/stats.css';
 import './styles/catalog.css';
 import './styles/media.css';
 import './styles/music-player.css';
@@ -18,6 +19,8 @@ import './styles/animations.css';
 import './styles/timeline.css';
 import './styles/pages.css';
 
+import { refreshIdentity } from './api/auth.js';
+import { get } from './utils/storage.js';
 import { addRoute, initRouter } from './router.js';
 import { renderHeader } from './components/header.js';
 import { renderFooter } from './components/footer.js';
@@ -46,13 +49,10 @@ addRoute(/^\/login$/, renderLogin);
 addRoute(/^\/user$/, renderUser);
 
 function bootstrap() {
-  // GitHub OAuth redirects with ?code=xxx at the domain root
-  // Move the code into the hash so our router can handle it
-  const searchParams = new URLSearchParams(location.search);
-  const code = searchParams.get('code');
-  if (code) {
-    window.history.replaceState(null, '', location.pathname);
-    location.hash = `#/auth/callback?code=${code}`;
+  // Rewrite the callback before installing the router, without a second hashchange.
+  const query = new URLSearchParams(location.search);
+  if (query.has('code') || query.has('error') && query.has('state')) {
+    history.replaceState(null, '', location.pathname + '#/auth/callback?' + query);
   }
 
   renderHeader(document.getElementById('header-mount'));
@@ -66,6 +66,7 @@ function bootstrap() {
     renderFooter(document.getElementById('footer-mount'));
   });
   window.addEventListener('storage', e => {
+    if (e.key === 'gh_user' || e.key === 'gh_pat') renderHeader(document.getElementById('header-mount'));
     if (e.key === 'site_config_cache') loadSiteConfig();
   });
   document.addEventListener('visibilitychange', () => {
@@ -75,6 +76,9 @@ function bootstrap() {
     if (/^#\/(projects|timeline)(\?|$)/.test(location.hash)) loadSiteConfig();
   });
   if (location.hash && location.hash !== '#/') loadSiteConfig();
+  if (get('gh_pat') && !/^#\/(admin|user|auth|login)/.test(location.hash) && get('gh_user')?.admin == null) {
+    refreshIdentity().catch(() => {});
+  }
   initRouter();
   initMusicPlayer(document.getElementById('music-player-mount'));
 }

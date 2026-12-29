@@ -12,7 +12,6 @@ const NAV_ITEMS = [
 ];
 
 let headerEl = null;
-let userCache = null;
 
 export function renderHeader(mount) {
   mount.innerHTML = '';
@@ -43,6 +42,7 @@ export function renderHeader(mount) {
         ${NAV_ITEMS.map(item =>
           `<a href="${item.hash}" class="site-header__link">${item.label}</a>`
         ).join('')}
+        ${user?.admin ? '<a href="#/admin" class="site-header__link">Admin</a>' : ''}
         ${userHtml}
         <button class="site-header__theme-toggle" title="Toggle theme">${themeIcon}</button>
       </nav>
@@ -65,22 +65,14 @@ export function renderHeader(mount) {
 }
 
 function getCachedUser() {
-  if (userCache) return userCache;
-  const cached = get('gh_user');
-  if (cached && get('gh_pat')) {
-    userCache = cached;
-    return cached;
-  }
-  return null;
+  return get('gh_pat') ? get('gh_user') : null;
 }
 
 export function setCachedUser(user) {
-  userCache = user;
   set('gh_user', user);
 }
 
 export function clearUser() {
-  userCache = null;
   remove('gh_user');
   remove('gh_pat');
 }

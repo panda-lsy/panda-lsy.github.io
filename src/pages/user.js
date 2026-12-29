@@ -1,14 +1,14 @@
 import { get } from '../utils/storage.js';
-import { checkAdminAccess } from '../api/auth.js';
+import { refreshIdentity } from '../api/auth.js';
 import { clearUser, renderHeader } from '../components/header.js';
 import { showToast } from '../components/toast.js';
-import { REPO_OWNER } from '../api/config.js';
+import { navigate } from '../router.js';
 
 export async function renderUser(app) {
-  const user = get('gh_user');
+  let user;
   const pat = get('gh_pat');
 
-  if (!user || !pat) {
+  if (!pat) {
     app.innerHTML = `
       <div class="page">
         <div class="user-page">
@@ -20,9 +20,15 @@ export async function renderUser(app) {
     return;
   }
 
-  // Check if admin
-  const adminUser = await checkAdminAccess(pat);
-  const isAdmin = !!adminUser;
+  try { user = await refreshIdentity(); }
+  catch {
+    if (location.hash !== '#/user') return;
+    app.innerHTML = '<div class="page"><div class="user-page"><p>GitHub 验证暂时不可用，已保留登录。</p><a class="btn" href="#/admin">重试进入 Admin</a> <a class="btn" href="#/login">重新登录</a></div></div>';
+    return;
+  }
+  if (location.hash !== '#/user') return;
+  if (!user) return navigate('/login?expired=1');
+  const isAdmin = user.admin;
 
   app.innerHTML = `
     <div class="page">
@@ -38,7 +44,7 @@ export async function renderUser(app) {
         </div>
 
         <div class="user-page__actions">
-          ${isAdmin ? `<a href="#/admin" class="btn btn--primary user-page__btn">Admin Dashboard</a>` : ''}
+          ${isAdmin ? `<a href="#/admin" class="btn btn--primary user-page__btn">Admin 管理后台</a>` : ''}
           <button class="btn user-page__btn" id="user-logout">Logout</button>
         </div>
       </div>

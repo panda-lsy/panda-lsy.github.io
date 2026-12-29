@@ -1,4 +1,4 @@
-import { fetchPost, fetchPublishedPosts } from '../api/content.js';
+import { fetchPost, fetchPublishedPosts, recordView } from '../api/content.js';
 import { getSiteValue } from '../api/site-config.js';
 import { renderMarkdown } from '../utils/markdown.js';
 import { renderComments } from '../components/comments.js';
@@ -97,6 +97,7 @@ export function renderPostDetail(app, { id }, params) {
         title.remove();
       }
     }
+    if (post.state === 'open' && !post.isDraft) recordView('/posts/' + post.id);
     initReading(root, body, controller.signal);
     renderNeighbors(root.querySelector('.post-detail__nav'), post.id, query);
     renderComments(root.querySelector('#comments-container'), post.id);

@@ -9,6 +9,18 @@ function authHeaders(headers = {}) {
   return pat ? { ...headers, Authorization: `Bearer ${pat}` } : headers;
 }
 
+export function fetchStats(days) {
+  return request('/admin/stats?days=' + days, { auth: true });
+}
+
+export function recordView(path) {
+  if (location.origin !== 'https://shengxia.me') return;
+  fetch(API_ROOT + '/views', {
+    method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true,
+    body: JSON.stringify({ path }),
+  }).catch(() => {});
+}
+
 async function request(path, { method = 'GET', body, auth = false } = {}) {
   const headers = authHeaders({ Accept: 'application/json' });
   if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -16,14 +28,16 @@ async function request(path, { method = 'GET', body, auth = false } = {}) {
 
   const response = await fetch(`${API_ROOT}${path}`, {
     method,
-    cache: path.startsWith('/config') || path.startsWith('/uploads') ? 'no-store' : 'default',
+    cache: auth || path.startsWith('/config') || path.startsWith('/uploads') ? 'no-store' : 'default',
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
-    throw new Error(payload?.error || `Cloudflare API ${response.status}`);
+    const error = new Error(payload?.error || `Cloudflare API ${response.status}`);
+    error.status = response.status;
+    throw error;
   }
 
   if (response.status === 204) return null;

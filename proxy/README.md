@@ -13,6 +13,14 @@
 - `/api/uploads`：图片上传到已绑定的 Cloudflare R2 bucket `image-gen-assets`
 - `/`：保留原有 GitHub OAuth code exchange 接口
 
+## 数据概览与登录
+
+发布前为 D1 执行 `migrations/0004_daily_views.sql`。统计从首条真实访问开始，按北京时间、公开页面路径累计 PV。表中不写入 IP、账号、搜索参数或访客标识。客户端只在 `https://shengxia.me` 上报，开发环境不会写入正式统计。更换站点域名时同步修改前端和 Worker 的来源限制。
+
+- `POST /api/views` 仅接受公开页面路径。文章必须已发布，浏览器拦截请求或重复刷新会影响计数。
+- `GET /api/admin/stats?days=7` 支持近 7 天和 30 天，只有管理员可读取。R2 用量按当前对象大小汇总，媒体库单独计数，未绑定或读取失败时不显示虚假的零值。
+- `GET /api/session` 通过 Worker 验证 GitHub 身份并返回管理员标志。权限判断与写入接口共用，401 需要重新登录，临时上游故障返回 503。GitHub OAuth 回调地址使用 `https://shengxia.me/`，前端在同一标签页校验 state 并使用 PKCE。
+
 ## 初始化 D1
 
 在 `proxy` 目录执行 `npm ci` 安装本地开发工具，`npm test` 使用隔离的 D1 和模拟 GitHub 用户运行评论测试。上线评论功能前先应用 `0003_comment_threads.sql`，再发布 Worker。

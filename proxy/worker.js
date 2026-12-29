@@ -65,6 +65,14 @@ async function handleApi(request, env, url) {
   const db = requireDatabase(env);
   const parts = url.pathname.slice(`${API_PREFIX}/`.length).split('/').filter(Boolean);
 
+  if (url.pathname === '/api/views') return recordView(request, db);
+  if (url.pathname === '/api/admin/stats') return dashboard(request, env, db, url);
+  if (url.pathname === '/api/session' && request.method === 'GET') {
+    const user = await requireUser(request);
+    const admin = await isAdmin(user, request, env);
+    return privateResponse({ login: user.login, avatar_url: user.avatar_url, admin });
+  }
+
   if (url.pathname === '/api/admin/comments') {
     await requireAdmin(request, env);
     if (request.method !== 'GET') throw new HttpError('Method not allowed', 405);
@@ -99,6 +107,76 @@ async function handleApi(request, env, url) {
   }
 
   throw new HttpError('Not found', 404);
+}
+
+const publicRoutes = new Set(['/', '/posts', '/projects', '/timeline', '/about']);
+
+async function recordView(request, db) {
+  if (request.method !== 'POST') throw new HttpError('Method not allowed', 405);
+  if (request.headers.get('Origin') !== 'https://shengxia.me') throw new HttpError('Forbidden', 403);
+  const { path } = await readJson(request) || {};
+  if (typeof path !== 'string' || path.length > 25) throw new HttpError('Invalid page', 400);
+  const match = /^\/posts\/([1-9]\d{0,14})$/.exec(path);
+  if (!publicRoutes.has(path) && !match) throw new HttpError('Invalid page', 400);
+  await db.prepare(`
+    INSERT INTO daily_views(day, path, views)
+    SELECT date('now', '+8 hours'), ?1, 1
+    WHERE ?2 IS NULL OR EXISTS(SELECT 1 FROM posts WHERE id = ?2 AND state = 'open' AND is_draft = 0)
+    ON CONFLICT(day, path) DO UPDATE SET views = views + 1
+  `).bind(path, match ? Number(match[1]) : null).run();
+  return new Response(null, { status: 204 });
+}
+
+async function storageUsage(bucket) {
+  if (!bucket) return null;
+  let cursor;
+  let bytes = 0, objects = 0, mediaBytes = 0, images = 0;
+  do {
+    const page = await bucket.list({ limit: 1000, cursor });
+    for (const obj of page.objects) {
+      bytes += obj.size;
+      objects++;
+      if (imageKey.test(obj.key)) {
+        mediaBytes += obj.size;
+        images++;
+      }
+    }
+    cursor = page.truncated ? page.cursor : null;
+  } while (cursor);
+  return { bytes, objects, mediaBytes, images };
+}
+
+async function dashboard(request, env, db, url) {
+  if (request.method !== 'GET') throw new HttpError('Method not allowed', 405);
+  await requireAdmin(request, env);
+  const days = Number(url.searchParams.get('days') || 7);
+  if (![7, 30].includes(days)) throw new HttpError('请选择近 7 天或 30 天', 400);
+  const since = '-' + (days - 1) + ' days';
+  const [batch, storage] = await Promise.all([
+    db.batch([
+      db.prepare(`SELECT date('now','+8 hours') AS today, COUNT(*) AS total,
+        COUNT(*) FILTER(WHERE is_draft = 1) AS drafts,
+        COUNT(*) FILTER(WHERE state='open' AND is_draft=0) AS published,
+        (SELECT COUNT(*) FROM comments WHERE deleted_at IS NULL) AS comments,
+        (SELECT IFNULL(SUM(views),0) FROM daily_views) AS views,
+        (SELECT MIN(day) FROM daily_views) AS firstDay FROM posts`),
+      db.prepare(`SELECT day, SUM(views) AS views FROM daily_views
+        WHERE day >= date('now','+8 hours',?) GROUP BY day ORDER BY day`).bind(since),
+      db.prepare(`SELECT p.id, p.title, SUM(v.views) AS views FROM daily_views v
+        JOIN posts p ON v.path = '/posts/' || p.id
+        WHERE v.day >= date('now','+8 hours',?) AND p.state='open' AND p.is_draft=0
+        GROUP BY p.id ORDER BY views DESC, p.id DESC LIMIT 5`).bind(since),
+    ]),
+    storageUsage(env.MEDIA_BUCKET).catch(() => null),
+  ]);
+  const [summary, trend, popular] = batch.map(result => result.results);
+  return privateResponse({ ...summary[0], trend, popular, storage });
+}
+
+function privateResponse(data) {
+  const response = jsonResponse(data);
+  response.headers.set('Cache-Control', 'private, no-store');
+  return response;
 }
 
 async function handlePostsCollection(request, env, db, url) {
@@ -263,7 +341,7 @@ async function handlePostComments(request, env, db, post) {
   if (post.state !== 'open' || post.is_draft) throw new HttpError('Post not found', 404);
   if (request.method === 'GET') {
     const token = getBearerToken(request);
-    const viewer = token ? await fetchGithubUser(token) : null;
+    const viewer = token ? await fetchGithubUser(token).catch(() => null) : null;
     const result = await db.prepare(`
       SELECT c.*,
         (SELECT COUNT(*) FROM comment_likes WHERE comment_id = c.id) AS likes,
@@ -665,7 +743,7 @@ async function isAdminRequest(request, env) {
 
 async function isAdmin(user, request, env) {
   const owner = env.ADMIN_GITHUB_LOGIN || 'panda-lsy';
-  if (user.login === owner) return true;
+  if (user.login.toLowerCase() === owner.toLowerCase()) return true;
 
   const repoOwner = env.GITHUB_REPO_OWNER || owner;
   const repoName = env.GITHUB_REPO_NAME || 'panda-lsy.github.io';
@@ -682,9 +760,11 @@ async function isAdmin(user, request, env) {
         },
       },
     );
-    return response.status === 204;
+    if (response.status === 204) return true;
+    if (response.status === 404) return false;
+    throw new Error();
   } catch {
-    return false;
+    throw new HttpError('GitHub 暂时无法确认协作者权限，请稍后重试', 503);
   }
 }
 
@@ -697,10 +777,13 @@ async function fetchGithubUser(token) {
         'User-Agent': 'panda-lsy-blog-worker',
       },
     });
-    if (!response.ok) return null;
-    return response.json();
+    if (response.status === 401) return null;
+    if (!response.ok) throw new Error();
+    const user = await response.json();
+    if (!user?.login) throw new Error();
+    return user;
   } catch {
-    return null;
+    throw new HttpError('GitHub 身份验证服务暂时不可用，请稍后重试', 503);
   }
 }
 
@@ -733,7 +816,7 @@ async function exchangeOAuthCode(request, env) {
   }
 
   try {
-    const { code } = await request.json();
+    const { code, verifier, redirectUri } = await request.json();
     if (!code) return jsonResponse({ error: 'Missing code parameter' }, 400);
 
     const response = await fetch('https://github.com/login/oauth/access_token', {
@@ -747,6 +830,7 @@ async function exchangeOAuthCode(request, env) {
         client_id: env.GITHUB_CLIENT_ID,
         client_secret: env.GITHUB_CLIENT_SECRET,
         code,
+        ...(verifier ? { code_verifier: verifier, redirect_uri: redirectUri } : {}),
       }),
     });
     const data = await response.json();
@@ -756,7 +840,8 @@ async function exchangeOAuthCode(request, env) {
         error_uri: data.error_uri || null,
       }, 400);
     }
-    return jsonResponse({ access_token: data.access_token });
+    if (!response.ok || !data.access_token) return jsonResponse({ error: 'GitHub 授权失败，请重试' }, 502);
+    return privateResponse({ access_token: data.access_token });
   } catch (error) {
     return jsonResponse({ error: `Internal error: ${error.message}` }, 500);
   }

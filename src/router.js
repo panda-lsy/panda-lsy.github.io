@@ -1,5 +1,9 @@
-let currentCleanup = null;
+import { recordView } from './api/content.js';
 import { killAllAnimations } from './modules/scroll-animations.js';
+
+let currentCleanup = null;
+let lastPath;
+let navigation = 0;
 
 const routes = [];
 
@@ -30,6 +34,7 @@ function matchRoute(path) {
 }
 
 async function resolve() {
+  const ticket = ++navigation;
   const { path, params } = parseHash();
   const matched = matchRoute(path);
 
@@ -55,9 +60,13 @@ async function resolve() {
     await new Promise(r => setTimeout(r, 150));
   }
 
+  if (navigation !== ticket) return;
   app.innerHTML = '';
 
   const cleanup = await matched.handler(app, matched.params, params);
+  if (navigation !== ticket) { cleanup?.(); return; }
+  if (lastPath !== path && ['/', '/projects', '/timeline', '/about', '/posts'].includes(path)) recordView(path);
+  lastPath = path;
   if (typeof cleanup === 'function') {
     currentCleanup = cleanup;
   }

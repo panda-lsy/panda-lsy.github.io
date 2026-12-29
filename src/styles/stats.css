@@ -1,0 +1,110 @@
+.stats .admin-section__header, .stats-controls, .session-actions, .stats-dates, .stats-columns h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.stats .admin-section__header, .stats-columns h3, .stats-dates { justify-content: space-between; }
+.stats-controls [data-days] {
+  color: var(--color-text);
+  cursor: pointer;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  font-size: var(--font-size-sm);
+  min-height: 38px;
+}
+.stats-controls [aria-pressed=true] {
+  color: var(--color-inverse-text);
+  background: var(--color-inverse-bg);
+  border-color: var(--color-inverse-bg);
+}
+.stats button:disabled { opacity: .6; }
+.stats [role=status]:not(:empty) { padding-block: var(--space-3); }
+.stats [role=status] a, .stats-columns a:hover { text-decoration: underline; }
+.stats-cards, .stats-columns {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+.stats-content section {
+  padding: clamp(1rem, 2vw, 1.5rem);
+  border: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+.stats-cards h3 { font-size: var(--font-size-sm); font-weight: 500; }
+.stats-cards strong {
+  display: block;
+  font-size: clamp(1.6rem, 3vw, 2.3rem);
+  letter-spacing: -.04em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  margin-block: var(--space-3);
+}
+.stats-cards p, .stats-note, .stats-dates, .stats-columns h3 span, .stats-point, .stats-columns li {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: 400;
+}
+.stats-columns { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); margin-block: var(--space-4); }
+.stats-columns h3 { font-size: var(--font-size-base); line-height: 1.6; }
+.stats-point, .stats-dates { font-family: var(--font-mono); margin-top: var(--space-3); }
+.stats-bars {
+  margin-top: var(--space-4);
+  display: flex;
+  height: 10.5rem;
+  background: repeating-linear-gradient(to bottom, var(--color-border) 0 1px, transparent 1px 25%);
+  border-bottom: 1px solid var(--color-border);
+}
+.stats-bars button {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: end;
+}
+.stats-bars button::before {
+  content: '';
+  display: block;
+  width: 68%;
+  height: var(--bar);
+  background: var(--color-text-secondary);
+}
+.stats-bars button.untracked::before { background: var(--color-border); }
+.stats-bars button[aria-pressed=true]::before { background: var(--color-text); }
+.stats-bars button:is(:hover,:focus-visible) { background: color-mix(in srgb, var(--color-text) 6%, transparent); }
+.stats-bars button:focus-visible { outline: 1px solid var(--color-text); }
+.stats-columns ol { margin-top: var(--space-3); }
+.stats-columns li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--color-border);
+  font-variant-numeric: tabular-nums;
+}
+.stats-columns a { flex: 1; color: var(--color-text); font-size: var(--font-size-sm); }
+.stats-columns li strong { color: var(--color-text); font-family: var(--font-mono); }
+.stats-columns .stats-empty { font-size: var(--font-size-sm); padding-top: var(--space-6); }
+.session-actions { justify-content: center; margin-top: var(--space-4); }
+.login-card summary { cursor: pointer; font-size: var(--font-size-sm); }
+.login-card form, .login-card a + button { margin-top: var(--space-4); }
+@media (max-width: 850px) {
+  .stats-cards { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .stats-columns { grid-template-columns: minmax(0,1fr); }
+  .stats-cards, .stats-columns { gap: var(--space-2); }
+}
+@media (max-width: 560px) {
+  .stats-content section { padding: var(--space-3); }
+  .stats-cards strong { font-size: clamp(1.15rem, 5.3vw, 1.6rem); }
+  .stats-controls [data-days] { padding-inline: var(--space-2); }
+  .site-header__nav:has(a[href="#/admin"]) .site-header__username { display: none; }
+  .site-header__inner:has(a[href="#/admin"]) { gap: var(--space-1); }
+  .site-header__inner:has(a[href="#/admin"]) .site-header__brand { margin-right: 0; }
+}
