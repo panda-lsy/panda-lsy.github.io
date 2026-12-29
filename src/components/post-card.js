@@ -1,45 +1,31 @@
-export function createPostCard(post) {
+export function createPostCard(post, query, activeTag) {
   const card = document.createElement('article');
   card.className = 'post-card';
-
-  // Use explicit excerpt if set, otherwise auto-generate from body
-  let excerpt = post.excerpt || '';
-  if (!excerpt) {
-    excerpt = post.body
-      .replace(/<!--[\s\S]*?-->/g, '') // strip HTML comments
-      .replace(/[#*`\[\]()!>~_-]/g, '')
-      .replace(/\n+/g, ' ')
-      .trim()
-      .slice(0, 120);
-  }
-
-  const date = new Date(post.date).toLocaleDateString('zh-CN', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
-
-  const labelHtml = post.labels
-    .filter(l => l !== 'post' && l !== 'site-config')
-    .map(l => `<span class="tag">${l}</span>`)
-    .join('');
-
   card.innerHTML = `
-    <a href="#/posts/${post.number}">
-      <h3 class="post-card__title">${escapeHtml(post.title)}</h3>
-      <div class="post-card__meta">
-        <span>${date}</span>
-        ${labelHtml}
-      </div>
-      <p class="post-card__excerpt">${escapeHtml(excerpt)}${excerpt.length >= 120 ? '...' : ''}</p>
+    <a class="post-card__link">
+      <time></time>
+      <h2 class="post-card__title"></h2>
+      <span class="post-card__arrow" aria-hidden="true">→</span>
+      <p class="post-card__excerpt"></p>
     </a>
+    <div class="post-card__meta"></div>
   `;
+  card.querySelector('a').href = `#/posts/${post.id}${query}`;
+  const time = card.querySelector('time');
+  time.dateTime = time.textContent = post.day;
+  card.querySelector('h2').textContent = post.title;
+  const excerpt = card.querySelector('p');
+  if (post.excerpt) excerpt.textContent = post.excerpt;
+  else excerpt.remove();
 
+  const meta = card.querySelector('.post-card__meta');
+  for (const tag of post.tags) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.tag = tag;
+    button.textContent = tag;
+    button.setAttribute('aria-pressed', String(tag === activeTag));
+    meta.append(button);
+  }
   return card;
-}
-
-function escapeHtml(str) {
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
 }

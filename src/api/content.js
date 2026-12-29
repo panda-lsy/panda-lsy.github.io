@@ -34,6 +34,20 @@ export async function fetchPosts({ page = 1, perPage = 10, state = 'open' } = {}
   return request(`/posts?${params}`);
 }
 
+// The public archive and timeline both need every published page.
+export async function fetchPublishedPosts() {
+  const published = new Map();
+  for (let page = 1; ; page++) {
+    const { posts, hasMore } = await fetchPosts({ page, perPage: 100 });
+    for (const post of posts) {
+      if (Number.isSafeInteger(post.id) && Number.isFinite(Date.parse(post.date))) {
+        published.set(post.id, post);
+      }
+    }
+    if (!hasMore || !posts.length) return [...published.values()];
+  }
+}
+
 export async function fetchPost(number) {
   return request(`/posts/${encodeURIComponent(number)}`);
 }

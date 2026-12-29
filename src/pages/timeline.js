@@ -1,22 +1,14 @@
-import { fetchPosts } from '../api/content.js';
+import { fetchPublishedPosts } from '../api/content.js';
 import { getSiteValue } from '../api/site-config.js';
 import { milestones } from '../data/milestones.js';
 import { calendar } from '../utils/calendar.js';
 
 async function loadArticles() {
-  const articles = new Map();
-  for (let page = 1; ; page++) {
-    const { posts, hasMore } = await fetchPosts({ page, perPage: 100 });
-    for (const post of posts) {
-      const date = new Date(post.date);
-      if (!Number.isSafeInteger(post.id) || !Number.isFinite(date.getTime())) continue;
-      articles.set(post.id, {
-        date: calendar.format(date), type: '文章', title: post.title,
-        excerpt: post.excerpt, url: `#/posts/${post.id}`,
-      });
-    }
-    if (!hasMore || !posts.length) return [...articles.values()];
-  }
+  const posts = await fetchPublishedPosts();
+  return posts.map(post => ({
+    date: calendar.format(new Date(post.date)), type: '文章', title: post.title,
+    excerpt: post.excerpt, url: `#/posts/${post.id}`,
+  }));
 }
 
 function entryLink(entry) {

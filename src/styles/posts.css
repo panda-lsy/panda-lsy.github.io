@@ -1,15 +1,146 @@
-.posts-header {
-  margin-bottom: var(--space-12);
+.posts-page {
+  padding-top: clamp(6rem, 10vw, 8.5rem);
+  overflow-wrap: anywhere;
 }
 
-.posts-header__title {
-  font-size: var(--font-size-2xl);
-}
-
-.posts-list {
+.posts-header, .posts-summary {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.posts-header {
+  margin-bottom: var(--space-8);
+}
+
+.posts-header h1 {
+  font-size: clamp(2rem, 5vw, 3rem);
+}
+
+.posts-filters:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 21rem) 11rem;
+  gap: var(--space-3);
+}
+
+.posts-search, .posts-filters select {
+  background: var(--color-bg);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  padding-inline: var(--space-3);
+  min-width: 0;
+  height: 44px;
+  font-size: var(--font-size-sm);
+}
+
+.posts-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+}
+
+.posts-search:focus-within {
+  border-color: var(--color-text);
+  box-shadow: inset 0 0 0 1px var(--color-text);
+}
+
+.posts-search input {
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  color: var(--color-text);
+  border: none;
+  outline: none;
+}
+
+.posts-tags { display: none; }
+
+.posts-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28%;
+  gap: clamp(2rem, 6vw, 5rem);
+}
+
+.posts-layout aside {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.posts-layout section {
+  grid-area: 1 / 1;
+}
+
+.posts-layout aside h2, .posts-summary {
+  min-height: 2.5rem;
+}
+
+.posts-layout aside h2 {
+  font-size: var(--font-size-lg);
+}
+
+.posts-summary {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.posts-summary span { scroll-margin-top: 6rem; }
+
+.post-detail__meta .tag {
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+
+.posts-reset {
+  border: none;
+  color: var(--color-text);
+  background: none;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: .25em;
+}
+
+.posts-topics, .post-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.posts-topics button, .post-card__meta button {
+  background: var(--color-bg);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
+  padding: var(--space-1) var(--space-2);
+  cursor: pointer;
+  font-size: var(--font-size-xs);
+  overflow-wrap: anywhere;
+  transition: border-color var(--transition-fast);
+}
+
+.posts-topics button { font-size: var(--font-size-sm); }
+
+.posts-topics span {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  margin-left: var(--space-2);
+}
+
+.posts-page button:hover, .post-detail__meta a:hover {
+  border-color: var(--color-accent);
+}
+
+.posts-page [aria-pressed="true"] {
+  color: var(--color-inverse-text);
+  background: var(--color-inverse-bg);
+  border-color: var(--color-inverse-bg);
+}
+
+.posts-empty {
+  margin-block: var(--space-8);
+  color: var(--color-text-secondary);
 }
 
 .post-detail__back {
@@ -38,6 +169,7 @@
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-4);
 }
@@ -121,7 +253,18 @@
     gap: var(--space-2);
   }
 
-  .posts-list {
-    gap: var(--space-4);
+  .posts-header { display: block; margin-bottom: var(--space-6); }
+  .posts-layout { display: block; }
+  .posts-layout aside { display: none; }
+  .posts-tags { display: block; }
+  .posts-filters:not([hidden]) {
+    margin-top: var(--space-4);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
   }
+  .posts-search { grid-column: 1 / -1; }
+  .posts-search input { font-size: 1rem; }
+  .posts-filters select { padding-inline: var(--space-1); }
+  .pagination { gap: var(--space-2); flex-wrap: wrap; }
+  .pagination__btn { padding-inline: var(--space-2); }
 }

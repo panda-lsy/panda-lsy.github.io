@@ -3,8 +3,10 @@ import { renderMarkdown } from '../utils/markdown.js';
 import { renderComments } from '../components/comments.js';
 import { initScrollAnimations } from '../modules/scroll-animations.js';
 import { stripExcerpt } from '../utils/excerpt.js';
+import { publicTags } from '../utils/post-tags.js';
 
-export async function renderPostDetail(app, { id }) {
+export async function renderPostDetail(app, { id }, params) {
+  const back = params.size ? `#/posts?${escapeHtml(params.toString())}` : '#/posts';
   app.innerHTML = `
     <div class="page">
       <div class="container">
@@ -13,18 +15,20 @@ export async function renderPostDetail(app, { id }) {
     </div>
   `;
 
+  const loading = app.querySelector('.loading');
   try {
     const post = await fetchPost(id);
 
+    if (!loading.isConnected) return;
     const date = new Date(post.date).toLocaleDateString('zh-CN', {
+      timeZone: 'Asia/Shanghai',
       year: 'numeric',
       month: 'long',
       day: 'numeric',
     });
 
-    const labelHtml = post.labels
-      .filter(l => l !== 'post' && l !== 'site-config')
-      .map(l => `<span class="tag">${l}</span>`)
+    const labelHtml = publicTags(post.labels)
+      .map(tag => `<a class="tag" href="#/posts?tag=${encodeURIComponent(tag)}">${escapeHtml(tag)}</a>`)
       .join(' ');
 
     const bodyHtml = renderMarkdown(stripExcerpt(post.body));
@@ -35,13 +39,13 @@ export async function renderPostDetail(app, { id }) {
     app.innerHTML = `
       <div class="page">
         <div class="container">
-          <a href="#/posts" class="post-detail__back">&larr; Back to Posts</a>
+          <a href="${back}" class="post-detail__back">&larr; 返回文章列表</a>
           <article>
             <header class="post-detail__header">
               <h1 class="post-detail__title">${escapeHtml(post.title)}</h1>
               <div class="post-detail__meta">
                 <span>${date}</span>
-                <span>${post.author}</span>
+                <span>${escapeHtml(post.author)}</span>
                 ${labelHtml}
               </div>
             </header>
@@ -57,13 +61,14 @@ export async function renderPostDetail(app, { id }) {
     await renderComments(commentsContainer, parseInt(id));
 
     // Animate article elements
-    initScrollAnimations(app);
+    if (commentsContainer.isConnected) initScrollAnimations(app);
 
   } catch (err) {
+    if (location.hash.split('?')[0] !== `#/posts/${id}`) return;
     app.innerHTML = `
       <div class="page">
         <div class="container">
-          <a href="#/posts" class="post-detail__back">&larr; Back to Posts</a>
+          <a href="${back}" class="post-detail__back">&larr; 返回文章列表</a>
           <div class="error-state">
             <p class="error-state__message">Failed to load post #${id}.</p>
           </div>

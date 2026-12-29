@@ -1,27 +1,21 @@
-export function createPagination({ page, hasMore, onChange }) {
+export function createPagination({ page, totalPages, onChange }) {
   const nav = document.createElement('nav');
   nav.className = 'pagination';
-
-  const prevDisabled = page <= 1;
-  const nextDisabled = !hasMore;
+  nav.setAttribute('aria-label', '文章翻页');
 
   nav.innerHTML = `
-    <button class="pagination__btn pagination__btn--prev ${prevDisabled ? 'is-disabled' : ''}" data-action="prev">
-      <span class="pagination__arrow">&larr;</span> Previous
+    <button class="pagination__btn" data-action="prev" ${page <= 1 ? 'disabled' : ''}>
+      <span class="pagination__arrow">&larr;</span> 上一页
     </button>
-    <span class="pagination__info">Page ${page}</span>
-    <button class="pagination__btn pagination__btn--next ${nextDisabled ? 'is-disabled' : ''}" data-action="next">
-      Next <span class="pagination__arrow">&rarr;</span>
+    <span class="pagination__info">${page} / ${totalPages}</span>
+    <button class="pagination__btn" data-action="next" ${page >= totalPages ? 'disabled' : ''}>
+      下一页 <span class="pagination__arrow">&rarr;</span>
     </button>
   `;
 
   nav.addEventListener('click', e => {
     const btn = e.target.closest('[data-action]');
-    if (!btn || btn.classList.contains('is-disabled')) return;
-
-    const action = btn.dataset.action;
-    if (action === 'prev' && page > 1) onChange(page - 1);
-    if (action === 'next' && hasMore) onChange(page + 1);
+    if (btn && !btn.disabled) onChange(page + (btn.dataset.action === 'next' ? 1 : -1));
   });
 
   return nav;
