@@ -3,6 +3,7 @@ import { checkAdminAccess } from '../api/auth.js';
 import { showToast } from '../components/toast.js';
 import { initAdminPosts } from '../components/admin-posts.js';
 import { initAdminComments } from '../components/admin-comments.js';
+import { initMediaLibrary } from '../components/media-library.js';
 import { initCatalog } from '../components/admin-catalog.js';
 import { initSiteSettings } from '../components/site-settings.js';
 import { clearUser, renderHeader } from '../components/header.js';
@@ -14,7 +15,7 @@ export async function renderAdmin(app, _, params) {
 
   if (!pat) {
     const tab = params.get('tab');
-    navigate(['comments', 'settings', 'projects', 'timeline'].includes(tab) ? '/login?return=' + tab : '/login');
+    navigate(['comments', 'settings', 'projects', 'timeline', 'media'].includes(tab) ? '/login?return=' + tab : '/login');
     return;
   }
 
@@ -71,6 +72,7 @@ function renderDashboard(app, user, params) {
 
         <nav class="admin-nav" aria-label="后台导航">
           <button data-section="posts">文章管理</button>
+          <button data-section="media">媒体库</button>
           <button data-section="comments">评论管理</button>
           <button data-section="projects">项目管理</button>
           <button data-section="timeline">时间轴管理</button>
@@ -79,6 +81,7 @@ function renderDashboard(app, user, params) {
 
         <section class="admin-section" id="admin-posts"></section>
 
+        <section class="admin-section" id="admin-media" hidden></section>
         <section class="admin-section" id="admin-comments" hidden></section>
         <section class="admin-section" id="admin-projects" hidden></section>
         <section class="admin-section" id="admin-timeline" hidden></section>
@@ -88,6 +91,7 @@ function renderDashboard(app, user, params) {
   `;
 
   const posts = initAdminPosts(app.querySelector('#admin-posts'), user.login);
+  const media = initMediaLibrary(app.querySelector('#admin-media'), item => posts.writeWithImage(item));
   const avatar = app.querySelector('.admin-account img');
   if (user.avatar_url) avatar.src = user.avatar_url;
   else avatar.remove();
@@ -103,6 +107,7 @@ function renderDashboard(app, user, params) {
       tab.setAttribute('aria-pressed', String(selected));
       app.querySelector('#admin-' + tab.dataset.section).hidden = !selected;
     }
+    if (section === 'media') media.open();
     if (section === 'comments') comments.refresh();
     if (section === 'projects') projects.open();
     if (section === 'timeline') timeline.open();

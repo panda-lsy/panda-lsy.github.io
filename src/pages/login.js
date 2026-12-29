@@ -81,6 +81,6 @@ export function renderLogin(app, _, params) {
     renderHeader(document.getElementById('header-mount'));
     showToast(`Welcome, admin ${adminUser.login}!`);
     const section = params.get('return');
-    window.location.hash = ['settings', 'comments', 'projects', 'timeline'].includes(section) ? '#/admin?tab=' + section : '#/admin';
+    window.location.hash = ['settings', 'comments', 'projects', 'timeline', 'media'].includes(section) ? '#/admin?tab=' + section : '#/admin';
   });
 }

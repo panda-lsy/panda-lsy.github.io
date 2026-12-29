@@ -112,8 +112,9 @@ export function initAdminPosts(panel, login) {
     setPosts([post, ...posts.filter(item => item.id !== post.id)]);
   }
 
-  function openEditor(post) {
-    if (editor || busy) return;
+  function openEditor(post, image) {
+    if (editor) return;
+    if (busy) return showToast('正在加载文章，请稍后再试');
     editor = createPostEditor({
       post, login,
       async onSave(data) {
@@ -133,7 +134,8 @@ export function initAdminPosts(panel, login) {
       },
     });
     document.body.append(editor);
-    editor.querySelector('#editor-title').focus();
+    if (image) editor.insertImage(image);
+    else editor.querySelector('#editor-title').focus();
   }
 
   function row(post) {
@@ -219,5 +221,5 @@ export function initAdminPosts(panel, login) {
   };
   reload.onclick = refresh;
   panel.querySelector('#new-post-btn').onclick = () => openEditor(null);
-  return { refresh, cleanup: () => editor?.leave() };
+  return { refresh, writeWithImage: image => openEditor(null, image), cleanup: () => editor?.leave() };
 }

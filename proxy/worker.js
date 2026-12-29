@@ -94,8 +94,8 @@ async function handleApi(request, env, url) {
     return handleConfig(request, env, db);
   }
 
-  if (parts[0] === 'uploads') {
-    return handleUpload(request, env);
+  if (url.pathname === '/api/uploads') {
+    return handleUploads(request, env, db, url);
   }
 
   throw new HttpError('Not found', 404);
@@ -473,46 +473,82 @@ async function handleConfig(request, env, db) {
   return response;
 }
 
-async function handleUpload(request, env) {
-  if (request.method !== 'POST') throw new HttpError('Method not allowed', 405);
-  const token = getBearerToken(request);
+// Only manage blog image keys. Other prefixes in this shared bucket stay out of the library.
+const imageKey = /^uploads\/(?:\d{13}-[a-zA-Z0-9._-]+|0\d{13}-[a-f0-9-]{36})\.(?:jpe?g|png|webp|gif|avif)$/i;
+const maxImageSize = 10 * 1024 * 1024;
+
+function imageFormat(bytes) {
+  const magic = String.fromCharCode(...bytes.subarray(0, 32));
+  if (magic.startsWith('\xff\xd8\xff')) return 'jpeg';
+  if (magic.startsWith('\x89PNG\r\n\x1a\n')) return 'png';
+  if (/^GIF8[79]a/.test(magic)) return 'gif';
+  if (magic.startsWith('RIFF') && magic.slice(8, 12) === 'WEBP') return 'webp';
+  if (/^ftyp(avi[fs])/.test(magic.slice(4))) return 'avif';
+  throw new HttpError('不支持此图片格式', 415);
+}
+
+function mediaInfo(object, base) {
+  const { key, etag, size, uploaded } = object;
+  let name = key.replace(/^uploads\/\d+-/, '');
+  if (object.customMetadata?.filename) {
+    try { name = decodeURIComponent(object.customMetadata.filename); } catch { /* fall back to key */ }
+  }
+  return { key, name, url: base + '/media/' + key, size, uploaded, etag };
+}
+
+async function handleUploads(request, env, db, url) {
   await requireAdmin(request, env);
-  const form = await request.formData();
-  const file = form.get('file');
-  if (!file || typeof file.arrayBuffer !== 'function') throw new HttpError('Image file is required', 400);
-
-  const safeName = String(file.name || 'image').replace(/[^a-zA-Z0-9._-]/g, '-');
-  const key = `uploads/${Date.now()}-${safeName}`;
-
-  if (env.MEDIA_BUCKET) {
-    await env.MEDIA_BUCKET.put(key, await file.arrayBuffer(), {
-      httpMetadata: { contentType: file.type || 'application/octet-stream' },
-    });
-    const base = String(env.MEDIA_PUBLIC_URL || new URL(request.url).origin).replace(/\/$/, '');
-    return jsonResponse({ url: `${base}/media/${key}` });
+  const bucket = env.MEDIA_BUCKET;
+  if (!bucket) throw new HttpError('未连接 R2 媒体库', 503);
+  const base = String(env.MEDIA_PUBLIC_URL || url.origin).replace(/\/$/, '');
+  if (request.method === 'GET') {
+    const cursor = url.searchParams.get('cursor') || undefined;
+    const page = await bucket.list({ prefix: 'uploads/', limit: 60, cursor, include: ['customMetadata'] });
+    const items = page.objects.filter(obj => imageKey.test(obj.key)).map(obj => mediaInfo(obj, base));
+    const response = jsonResponse({ items, cursor: page.truncated ? page.cursor : null });
+    response.headers.set('Cache-Control', 'private, no-store');
+    return response;
   }
 
-  // Transitional fallback: keep the existing GitHub repository upload flow
-  // until an R2 bucket and public media route are configured.
-  if (!token) throw new HttpError('Authentication required', 401);
+  if (request.method === 'DELETE') {
+    const { key, etag } = await readJson(request) || {};
+    if (typeof key !== 'string' || !imageKey.test(key)) throw new HttpError('无效的媒体库图片', 400);
+    const current = await bucket.head(key);
+    if (!current) throw new HttpError('图片不存在，请刷新媒体库', 404);
+    if (etag !== current.etag) throw new HttpError('图片已变更，请刷新后重试', 409);
+    // Check all post states, including unpublished drafts, before removing a public URL.
+    const usage = await db.prepare(`
+      SELECT '文章《' || title || '》' AS location FROM posts WHERE instr(body, ?1) OR instr(excerpt, ?1)
+      UNION ALL SELECT '评论' FROM comments WHERE deleted_at IS NULL AND instr(body, ?1)
+      UNION ALL SELECT '站点设置' FROM site_config WHERE instr(config_json, ?1)
+      LIMIT 1
+    `).bind(key).first();
+    if (usage) throw new HttpError(usage.location + '仍在使用这张图片，请先移除引用', 409);
+    await bucket.delete(key);
+    return new Response(null, { status: 204 });
+  }
+
+  if (request.method !== 'POST') throw new HttpError('Method not allowed', 405);
+  if (Number(request.headers.get('content-length')) > maxImageSize + 65536) {
+    throw new HttpError('压缩后图片不能超过 10 MB', 413);
+  }
+  const form = await request.formData().catch(() => null);
+  const file = form?.get('file');
+  if (!file?.size || typeof file.arrayBuffer !== 'function') throw new HttpError('请上传图片文件', 400);
+  if (file.size > maxImageSize) throw new HttpError('压缩后图片不能超过 10 MB', 413);
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const content = toBase64(bytes);
-  const owner = env.GITHUB_REPO_OWNER || 'panda-lsy';
-  const repo = env.GITHUB_REPO_NAME || 'panda-lsy.github.io';
-  const branch = env.GITHUB_DEFAULT_BRANCH || 'main';
-  const path = `public/${key}`;
-  const response = await fetch(`${GITHUB_API}/repos/${owner}/${repo}/contents/${path}`, {
-    method: 'PUT',
-    headers: {
-      Accept: 'application/vnd.github.v3+json',
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-      'User-Agent': 'panda-lsy-blog-worker',
-    },
-    body: JSON.stringify({ message: `Upload image: ${safeName}`, content, branch }),
+  const format = imageFormat(bytes);
+  if (file.type !== 'image/' + format) throw new HttpError('图片类型与文件内容不符', 415);
+  const extension = format === 'jpeg' ? 'jpg' : format;
+  // R2 lists keys lexicographically. New images come before the legacy timestamp keys.
+  const key = 'uploads/0' + (9999999999999 - Date.now()) + '-' + crypto.randomUUID() + '.' + extension;
+  const stem = file.name.replace(/\.[^.]+$/, '').replace(/[\\/\x00-\x1f]/g, '').trim();
+  const name = Array.from(stem || 'image').slice(0, 64).join('') + '.' + extension;
+  const object = await bucket.put(key, bytes, {
+    httpMetadata: { contentType: 'image/' + format },
+    customMetadata: { filename: encodeURIComponent(name) },
   });
-  if (!response.ok) throw new HttpError(`GitHub upload failed (${response.status})`, 502);
-  return jsonResponse({ url: `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${path}` });
+  return jsonResponse(mediaInfo(object, base));
 }
 
 async function handleMedia(request, env, url) {
@@ -521,13 +557,16 @@ async function handleMedia(request, env, url) {
   }
   if (!env.MEDIA_BUCKET) return new Response('Not found', { status: 404 });
 
-  const key = decodeURIComponent(url.pathname.slice('/media/'.length));
+  let key;
+  try { key = decodeURIComponent(url.pathname.slice('/media/'.length)); }
+  catch { return new Response('Not found', { status: 404 }); }
   if (!key || key.includes('..')) return new Response('Not found', { status: 404 });
   const object = await env.MEDIA_BUCKET.get(key);
   if (!object) return new Response('Not found', { status: 404 });
 
   const headers = new Headers();
   object.writeHttpMetadata(headers);
+  headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('etag', object.httpEtag);
   return new Response(request.method === 'HEAD' ? null : object.body, { headers });
 }
@@ -686,15 +725,6 @@ function getBearerToken(request) {
 function toInteger(value, fallback) {
   const number = Number.parseInt(value, 10);
   return Number.isFinite(number) ? number : fallback;
-}
-
-function toBase64(bytes) {
-  let binary = '';
-  const chunkSize = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
-  }
-  return btoa(binary);
 }
 
 async function exchangeOAuthCode(request, env) {

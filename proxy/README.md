@@ -33,6 +33,10 @@ npx wrangler d1 migrations apply panda-lsy-blog --remote
 
 Worker 已通过 `MEDIA_BUCKET` 绑定现有的 R2 bucket `image-gen-assets`。上传后的图片通过 Worker 的 `/media/*` 路由读取，不再写入 GitHub 仓库。
 
+后台媒体库与 Markdown 编辑器共用 `/api/uploads`，仅管理员可操作。GET 按游标读取博客的 `uploads/` 图片，POST 接收 multipart 的 `file` 字段，DELETE 接收包含 `key` 和 `etag` 的 JSON。删除前会比对对象版本，并检查 D1 内的文章、草稿、评论及站点设置。其他设备的离线备份和站外引用无法检测。图片链接公开可读。
+
+浏览器接受最大 32 MB 的图片。静态 JPG、PNG 和 WebP 会尝试按最长边 2400 像素转为 WebP，体积未减小时沿用原图。GIF、动画 WebP、APNG 和 AVIF 保留原文件。传给 Worker 的文件每张上限 10 MB。
+
 ## 一次性导入历史内容
 
 迁移脚本只用于导入历史 GitHub 内容，运行时 Worker 不再读取或写入 GitHub Issues：

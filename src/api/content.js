@@ -16,7 +16,7 @@ async function request(path, { method = 'GET', body, auth = false } = {}) {
 
   const response = await fetch(`${API_ROOT}${path}`, {
     method,
-    cache: path.startsWith('/config') ? 'no-store' : 'default',
+    cache: path.startsWith('/config') || path.startsWith('/uploads') ? 'no-store' : 'default',
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -97,6 +97,14 @@ export async function saveConfig(changes, revision) {
   return request('/config', { method: 'PATCH', body: { changes, revision }, auth: true });
 }
 
+export function fetchMedia(cursor = '') {
+  return request('/uploads?' + new URLSearchParams({ cursor }), { auth: true });
+}
+
+export function deleteMedia({ key, etag }) {
+  return request('/uploads', { method: 'DELETE', body: { key, etag }, auth: true });
+}
+
 export async function uploadImage(file) {
   const form = new FormData();
   form.append('file', file);
@@ -109,8 +117,7 @@ export async function uploadImage(file) {
     const payload = await response.json().catch(() => null);
     throw new Error(payload?.error || `Cloudflare API ${response.status}`);
   }
-  const payload = await response.json();
-  return payload.url;
+  return response.json();
 }
 
 export async function fetchAdminComments(page, q) {

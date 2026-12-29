@@ -1,12 +1,14 @@
 import { showToast } from './toast.js';
 import { renderMarkdown } from '../utils/markdown.js';
 import { get, set, remove } from '../utils/storage.js';
-import { uploadImage } from '../api/content.js';
+import { imageMarkdown, imageTypes, uploadOptimized } from '../utils/media.js';
+import { pickMedia } from './media-library.js';
 import { extractExcerpt, stripExcerpt, injectExcerpt } from '../utils/excerpt.js';
 
 const AUTOSAVE_KEY = 'post_editor_draft';
 
 const TOOLBAR_ITEMS = [
+  { label: '媒体库', title: '从媒体库插入图片', action: 'media' },
   { label: '&#x21A9;', title: 'Undo (Ctrl+Z)', action: 'undo' },
   { label: '&#x21AA;', title: 'Redo (Ctrl+Y)', action: 'redo' },
   { label: 'B', title: 'Bold (Ctrl+B)', action: 'bold' },
@@ -19,7 +21,7 @@ const TOOLBAR_ITEMS = [
   { label: '&lt;/&gt;', title: 'Code', action: 'code' },
   { label: '[ ]', title: 'Link', action: 'link' },
   { label: '[ ! ]', title: 'Image', action: 'image' },
-  { label: '↑', title: 'Upload Image', action: 'upload-image' },
+  { label: '↑', title: '上传并插入图片', action: 'upload-image' },
 ];
 
 export function createPostEditor({ post, login, onSave, onCancel }) {
@@ -82,7 +84,7 @@ export function createPostEditor({ post, login, onSave, onCancel }) {
       <span>Markdown · 实时预览</span>
     </div>
     <div class="editor-full__body">
-    <input type="file" id="editor-image-input" accept="image/*" style="display:none" />
+    <input type="file" id="editor-image-input" accept="${imageTypes.join(',')}" style="display:none" />
 
       <div class="editor-full__pane editor-full__pane--edit">
         <textarea class="editor-full__textarea" id="editor-body" aria-label="Markdown 正文" placeholder="用 Markdown 开始写作…">${escapeText(initBody)}</textarea>
@@ -115,26 +117,36 @@ export function createPostEditor({ post, login, onSave, onCancel }) {
   for (const button of modeButtons) button.onclick = () => setMode(button.dataset.mode);
   setMode(matchMedia('(max-width: 600px)').matches ? 'edit' : 'split');
 
+  el.insertImage = (item, range) => {
+    snapshot();
+    const start = range?.start ?? bodyInput.selectionStart;
+    const end = range?.end ?? bodyInput.selectionEnd;
+    bodyInput.setRangeText(imageMarkdown(item), start, end, 'end');
+    bodyInput.focus();
+    updatePreview();
+    scheduleAutosave();
+  };
+
   async function handleImageUpload(file) {
     if (!file || !file.type.startsWith('image/') || saving) return;
+    const range = { start: bodyInput.selectionStart, end: bodyInput.selectionEnd };
+    const before = bodyInput.value;
     uploads++;
+    el.querySelector('[data-action=media]').disabled = true;
     saveDraft.disabled = publish.disabled = true;
     showToast('正在上传图片…', 'info');
     try {
-      const url = await uploadImage(file);
+      const item = await uploadOptimized(file);
       if (!el.isConnected) return;
-      const name = file.name.replace(/\.[^.]+$/, '');
-      const md = `![${name}](${url})`;
-      const start = bodyInput.selectionStart;
-      bodyInput.setRangeText(md, start, bodyInput.selectionEnd, 'end');
-      bodyInput.focus();
-      updatePreview();
-      scheduleAutosave();
+      // Never overwrite text typed or selected while compression was in flight.
+      const caret = bodyInput.selectionEnd;
+      el.insertImage(item, before === bodyInput.value ? range : { start: caret, end: caret });
       showToast('图片已上传');
     } catch (err) {
       showToast('上传失败：' + err.message, 'error');
     } finally {
       uploads--;
+      el.querySelector('[data-action=media]').disabled = uploads > 0;
       saveDraft.disabled = publish.disabled = uploads > 0;
     }
   }
@@ -283,6 +295,11 @@ export function createPostEditor({ post, login, onSave, onCancel }) {
   el.querySelector('.editor-full__toolbar').addEventListener('click', e => {
     const btn = e.target.closest('[data-action]');
     if (!btn) return;
+    if (btn.dataset.action === 'media') {
+      const range = { start: bodyInput.selectionStart, end: bodyInput.selectionEnd };
+      pickMedia(el, item => el.insertImage(item, range));
+      return;
+    }
     if (btn.dataset.action === 'upload-image') {
       imageInput.click();
       return;

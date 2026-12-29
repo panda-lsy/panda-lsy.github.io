@@ -9,6 +9,7 @@ import './styles/home.css';
 import './styles/posts.css';
 import './styles/admin.css';
 import './styles/catalog.css';
+import './styles/media.css';
 import './styles/music-player.css';
 import './styles/login.css';
 import './styles/user.css';
