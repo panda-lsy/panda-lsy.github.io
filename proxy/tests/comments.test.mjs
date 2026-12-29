@@ -9,10 +9,10 @@ test('public threads, authenticated likes and author permissions', async t => {
     d1Databases: ['DB'], logRequests: false,
     outboundService(request) {
       const login = request.headers.get('Authorization')?.slice(7);
-      if (new URL(request.url).pathname !== '/user' || !['alice', 'bob'].includes(login)) {
+      if (new URL(request.url).pathname !== '/user' || !['alice', 'bob', 'panda-lsy'].includes(login)) {
         return new Response(null, { status: 404 });
       }
-      return Response.json({ id: login === 'alice' ? 1 : 2, login });
+      return Response.json({ id: ['alice', 'bob', 'panda-lsy'].indexOf(login) + 1, login });
     },
   });
   t.after(() => mf.dispose());
@@ -61,4 +61,30 @@ test('public threads, authenticated likes and author permissions', async t => {
   await api(like, 'PUT', 'bob', null, 404);
   await api(list, 'POST', 'bob', reply, 404);
   assert.deepEqual(await api(list), [child]);
+
+  const admin = 'panda-lsy';
+  const inbox = 'admin/comments';
+  await api(inbox, 'GET', null, null, 401);
+  await api(inbox, 'GET', 'bob', null, 403);
+  const before = await api(inbox, 'GET', admin);
+  assert.equal(before.total, 1);
+  assert.equal(before.comments[0].parent, null);
+  assert.equal(before.comments[0].post.title, 'First');
+  const answer = await api(list, 'POST', admin, { parentId: child.id, body: 'Thanks' }, 201);
+  const newest = await api(inbox + '?per_page=1', 'GET', admin);
+  assert.equal(newest.total, 2);
+  assert.equal(newest.comments[0].id, answer.id);
+  assert.deepEqual(newest.comments[0].parent, { login: 'bob', excerpt: reply.body });
+  assert.equal((await api(inbox + '?page=2&per_page=1', 'GET', admin)).comments[0].id, child.id);
+  for (const [keyword, expected] of [['BoB', 1], ['First', 2], ['thank', 1], ['%25', 0]]) {
+    assert.equal((await api(inbox + '?q=' + keyword, 'GET', admin)).total, expected);
+  }
+  await api('comments/' + child.id, 'DELETE', admin, null, 204);
+  assert.deepEqual(await api(list), [answer]);
+  await db.prepare("UPDATE posts SET state = 'closed' WHERE id = 1").run();
+  assert.equal((await api(inbox, 'GET', admin)).comments[0].post.state, 'closed');
+  await api('comments/' + answer.id, 'GET', null, null, 404);
+  await api('comments/' + answer.id, 'DELETE', 'bob', null, 403);
+  await api('comments/' + answer.id, 'DELETE', admin, null, 204);
+  assert.equal((await api(inbox, 'GET', admin)).total, 0);
 });

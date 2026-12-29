@@ -6,6 +6,7 @@
 - `/api/posts/:id/comments`：评论列表和发表评论，可传 `parentId` 回复同一篇文章内的评论
 - `/api/comments/:id/like`：登录后使用 PUT 点赞、DELETE 取消点赞
 - `/api/comments/:id`：评论编辑、删除
+- `GET /api/admin/comments?page=1&per_page=10&q=` 仅供管理员查询全站评论。按发布时间倒序，支持搜索用户名、评论正文及文章标题，返回所属文章和父评论摘要。非公开文章的评论可查看、删除，重新发布文章后可回复。
 - `/api/config`：站点配置
 - `/api/uploads`：图片上传到已绑定的 Cloudflare R2 bucket `image-gen-assets`
 - `/`：保留原有 GitHub OAuth code exchange 接口

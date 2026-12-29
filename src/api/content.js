@@ -106,6 +106,11 @@ export async function uploadImage(file) {
   return payload.url;
 }
 
+export async function fetchAdminComments(page, q) {
+  const params = new URLSearchParams({ page, q });
+  return request(`/admin/comments?${params}`, { auth: true });
+}
+
 export async function fetchComments(postNumber) {
   return request(`/posts/${encodeURIComponent(postNumber)}/comments`);
 }

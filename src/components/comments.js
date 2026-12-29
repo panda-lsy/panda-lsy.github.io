@@ -4,18 +4,19 @@ import { fetchComments, postComment, editComment, deleteComment, setCommentLike 
 import { get } from '../utils/storage.js';
 import { showToast } from './toast.js';
 
-const dateFormat = new Intl.DateTimeFormat('zh-CN', {
+export const dateFormat = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
   hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 });
 
-function renderBody(element, text) {
+export function renderBody(element, text, { images = true } = {}) {
   const content = DOMPurify.sanitize(marked.parse(text, { breaks: true, gfm: true }), {
     RETURN_DOM_FRAGMENT: true,
     ALLOWED_TAGS: ['p', 'br', 'a', 'strong', 'em', 'del', 'ul', 'ol', 'li', 'code', 'pre',
       'blockquote', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'table', 'thead', 'tbody', 'tr', 'td', 'th', 'img', 'hr'],
     ALLOWED_ATTR: ['alt', 'src', 'href', 'title'],
     ALLOW_DATA_ATTR: false,
+    FORBID_TAGS: images ? [] : ['img'],
   });
   for (const link of content.querySelectorAll('a')) {
     link.target = '_blank';
@@ -25,7 +26,7 @@ function renderBody(element, text) {
   element.replaceChildren(content);
 }
 
-function editor({ initial = '', submit, cancel, label, login }) {
+export function editor({ initial = '', submit, cancel, label, login }) {
   const form = document.createElement('form');
   form.className = 'comments__form';
   form.innerHTML = `

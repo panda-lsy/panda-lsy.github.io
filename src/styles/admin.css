@@ -16,11 +16,13 @@
 }
 
 .admin-dashboard {
-  margin-top: var(--space-4);
+  padding-top: clamp(6rem, 10vw, 8.5rem);
+  overflow-wrap: anywhere;
 }
 
 .admin-section {
   margin-bottom: var(--space-12);
+  scroll-margin-top: 6rem;
 }
 
 .admin-section__header {
@@ -132,13 +134,112 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: var(--space-8);
-  padding-bottom: var(--space-4);
-  border-bottom: 1px solid var(--color-border);
+  margin-bottom: var(--space-6);
 }
 
 .admin-topbar__title {
-  font-size: var(--font-size-2xl);
+  font-size: clamp(2rem, 5vw, 3rem);
+}
+
+.admin-account, .admin-account a, .admin-nav, .moderation-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+}
+
+.admin-account img { border-radius: 50%; }
+.admin-account a { color: var(--color-text-secondary); }
+.admin-nav {
+  gap: clamp(1rem, 4vw, 2.5rem);
+  margin-bottom: var(--space-8);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.admin-nav button {
+  cursor: pointer;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  padding-block: var(--space-3);
+  background: none;
+  color: var(--color-text-secondary);
+}
+
+.admin-nav button:hover, .admin-nav button[aria-pressed="true"] {
+  color: var(--color-text);
+  border-color: var(--color-text);
+}
+
+.admin-nav button[aria-pressed="true"] { font-weight: 600; }
+.admin-dashboard .btn::after { content: none; }
+.admin-dashboard .btn { min-height: 38px; white-space: nowrap; }
+.admin-dashboard .admin-settings { margin-top: var(--space-6); }
+.moderation-count {
+  font: var(--font-size-sm) var(--font-mono);
+  color: var(--color-text-secondary);
+}
+.moderation-search input {
+  width: min(30vw, 20rem);
+  min-width: 0;
+  height: 40px;
+  font-size: var(--font-size-sm);
+}
+.moderation-search .btn { min-height: 40px; }
+.moderation-status:not(:empty) {
+  padding-block: var(--space-8);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+.moderation-entry.comments {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28%;
+  gap: clamp(2rem, 6vw, 5rem);
+  margin-top: 0;
+  padding-block: var(--space-6);
+}
+.moderation-entry .comments__byline strong { color: var(--color-text); }
+.moderation-entry .comments__byline time { margin-left: 0; }
+.moderation-entry .comments__byline span { margin-left: auto; font-size: var(--font-size-xs); }
+.moderation-entry .comments__actions span { color: var(--color-text-secondary); }
+.moderation-entry .comments__body { font-size: var(--font-size-base); }
+.moderation-entry .comments__body img { max-height: 22rem; object-fit: contain; }
+.moderation-entry blockquote {
+  font-style: normal;
+  margin-block: var(--space-3);
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--color-border);
+}
+.moderation-source span {
+  display: block;
+  color: var(--color-text-secondary);
+  margin-bottom: var(--space-2);
+  font-size: var(--font-size-xs);
+}
+.moderation-source a::after { content: ' ↗'; }
+.moderation-source a:hover, .moderation-entry .comments__actions button:hover {
+  text-decoration: underline;
+  text-underline-offset: .25em;
+}
+.moderation-pages:not(:empty) { border-top: 1px solid var(--color-border); }
+
+@media (max-width: 768px) {
+  .admin-section__header { gap: var(--space-3); flex-wrap: wrap; }
+  .moderation-search { width: 100%; flex-wrap: wrap; }
+  .moderation-search input { flex: 1 1 12rem; font-size: 1rem; }
+  .moderation-entry.comments { display: flex; flex-direction: column; gap: var(--space-3); }
+  .moderation-source { order: -1; }
+  .moderation-source span { display: inline; margin-right: var(--space-2); }
+  .admin-post-item { flex-wrap: wrap; gap: var(--space-2); padding: var(--space-3); }
+  .admin-post-item__title { flex-basis: 100%; margin: 0; white-space: normal; }
+  .admin-post-item__date { margin: 0; }
+  .admin-settings { padding: var(--space-3); }
+}
+@media (max-width: 480px) {
+  .admin-account span { display: none; }
+  .moderation-search input { flex-basis: 100%; }
+  .moderation-search button { flex: 1; }
 }
 
 /* Full-page editor */

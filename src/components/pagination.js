@@ -1,7 +1,7 @@
-export function createPagination({ page, totalPages, onChange }) {
+export function createPagination({ page, totalPages, onChange, label = '文章翻页' }) {
   const nav = document.createElement('nav');
   nav.className = 'pagination';
-  nav.setAttribute('aria-label', '文章翻页');
+  nav.setAttribute('aria-label', label);
 
   nav.innerHTML = `
     <button class="pagination__btn" data-action="prev" ${page <= 1 ? 'disabled' : ''}>

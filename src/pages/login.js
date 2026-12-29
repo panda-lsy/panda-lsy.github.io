@@ -4,7 +4,7 @@ import { checkAdminAccess } from '../api/auth.js';
 import { setCachedUser, renderHeader } from '../components/header.js';
 import { showToast } from '../components/toast.js';
 
-export function renderLogin(app) {
+export function renderLogin(app, _, params) {
   const user = get('gh_user');
   const pat = get('gh_pat');
 
@@ -80,6 +80,6 @@ export function renderLogin(app) {
     setCachedUser({ login: adminUser.login, avatar_url: adminUser.avatar_url });
     renderHeader(document.getElementById('header-mount'));
     showToast(`Welcome, admin ${adminUser.login}!`);
-    window.location.hash = '#/admin';
+    window.location.hash = params.get('return') === 'comments' ? '#/admin?tab=comments' : '#/admin';
   });
 }

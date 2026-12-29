@@ -65,6 +65,12 @@ async function handleApi(request, env, url) {
   const db = requireDatabase(env);
   const parts = url.pathname.slice(`${API_PREFIX}/`.length).split('/').filter(Boolean);
 
+  if (url.pathname === '/api/admin/comments') {
+    await requireAdmin(request, env);
+    if (request.method !== 'GET') throw new HttpError('Method not allowed', 405);
+    return listAdminComments(db, url);
+  }
+
   if (parts[0] === 'posts') {
     if (!parts[1]) return handlePostsCollection(request, env, db, url);
 
@@ -216,6 +222,39 @@ async function handlePost(request, env, db, post) {
   throw new HttpError('Method not allowed', 405);
 }
 
+async function listAdminComments(db, url) {
+  const page = Math.min(1000000, Math.max(1, toInteger(url.searchParams.get('page'), 1)));
+  const perPage = Math.min(50, Math.max(1, toInteger(url.searchParams.get('per_page'), 10)));
+  const q = (url.searchParams.get('q') || '').trim();
+  const from = `FROM comments c JOIN posts p ON p.id = c.post_id`;
+  const filter = `WHERE c.deleted_at IS NULL` + (q ? ` AND (
+    instr(lower(c.author_login), lower(?)) OR instr(lower(c.body), lower(?))
+    OR instr(lower(p.title), lower(?))
+  )` : '');
+  const args = q ? [q, q, q] : [];
+  const [count, items] = await db.batch([
+    db.prepare(`SELECT COUNT(*) AS total ${from} ${filter}`).bind(...args),
+    db.prepare(`
+      SELECT c.*, p.title, p.state, p.is_draft,
+        parent.author_login AS parent_login, substr(parent.body, 1, 160) AS parent_excerpt,
+        (SELECT COUNT(*) FROM comment_likes WHERE comment_id = c.id) AS likes
+      ${from}
+      LEFT JOIN comments parent ON parent.id = c.parent_id
+        AND parent.post_id = c.post_id AND parent.deleted_at IS NULL
+      ${filter}
+      ORDER BY datetime(c.created_at) DESC, c.id DESC LIMIT ? OFFSET ?
+    `).bind(...args, perPage, (page - 1) * perPage),
+  ]);
+  const comments = items.results.map(row => ({
+    ...toComment(row),
+    post: { id: row.post_id, title: row.title, state: row.is_draft ? 'draft' : row.state },
+    parent: row.parent_login ? { login: row.parent_login, excerpt: row.parent_excerpt } : null,
+  }));
+  const response = jsonResponse({ comments, page, perPage, total: count.results[0].total });
+  response.headers.set('Cache-Control', 'private, no-store');
+  return response;
+}
+
 async function handlePostComments(request, env, db, post) {
   if (post.state !== 'open' || post.is_draft) throw new HttpError('Post not found', 404);
   if (request.method === 'GET') {
@@ -287,14 +326,18 @@ async function handleLike(request, db, rawId) {
 async function handleComment(request, env, db, rawId) {
   const id = toInteger(rawId, 0);
   if (!id) throw new HttpError('Invalid comment id', 400);
-  const comment = await db.prepare(`SELECT c.* FROM comments c JOIN posts p ON p.id = c.post_id
-    WHERE c.id = ? AND p.state = 'open' AND p.is_draft = 0`).bind(id).first();
+  const comment = await db.prepare(`SELECT c.*, p.state, p.is_draft FROM comments c
+    JOIN posts p ON p.id = c.post_id WHERE c.id = ?`).bind(id).first();
   if (!comment || comment.deleted_at) throw new HttpError('Comment not found', 404);
 
-  if (request.method === 'GET') return jsonResponse(toComment(comment));
-
-  const user = await requireUser(request);
-  if (comment.author_login !== user.login && !(await isAdmin(user, request, env))) throw new HttpError('Forbidden', 403);
+  if (comment.state !== 'open' || comment.is_draft) {
+    if (request.method !== 'DELETE') throw new HttpError('Comment not found', 404);
+    await requireAdmin(request, env);
+  } else {
+    if (request.method === 'GET') return jsonResponse(toComment(comment));
+    const user = await requireUser(request);
+    if (comment.author_login !== user.login && !(await isAdmin(user, request, env))) throw new HttpError('Forbidden', 403);
+  }
 
   if (request.method === 'PATCH') {
     const data = await readJson(request);
