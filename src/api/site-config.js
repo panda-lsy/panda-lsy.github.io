@@ -1,6 +1,7 @@
 // Site config service — single source of truth for configurable text
 import { fetchConfig, saveConfig as saveConfigApi } from './content.js';
 import { get, set } from '../utils/storage.js';
+import defaultAbout from '../data/about.md?raw';
 
 const DEFAULTS = {
   siteName: 'panda-lsy',
@@ -13,7 +14,7 @@ const DEFAULTS = {
     { name: '阈启科技', url: 'http://limnov.com/' }
   ]),
   footerText: 'Built with simplicity.',
-  aboutContent: '',
+  aboutContent: defaultAbout,
   musicPlaylistId: '',
 };
 
@@ -37,6 +38,7 @@ export function getSiteConfig() {
 }
 
 export function getSiteValue(key) {
+  if (key === 'aboutContent') return getSiteConfig().aboutContent?.trim() || defaultAbout;
   return getSiteConfig()[key] ?? DEFAULTS[key] ?? '';
 }
 
