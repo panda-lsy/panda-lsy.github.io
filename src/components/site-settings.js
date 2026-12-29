@@ -1,8 +1,5 @@
-import { defaults, getSiteConfig, readSiteSettings, saveSiteConfig, validLink,
+import { getSiteConfig, readSiteSettings, saveSiteConfig, validLink,
   projectSummary, activitySummary } from '../api/site-config.js';
-import { featuredProjects } from '../data/featured-projects.js';
-import { MORE } from '../pages/projects.js';
-import { milestones } from '../data/milestones.js';
 import { refreshMusicPlayer } from './music-player.js';
 import { showToast } from './toast.js';
 
@@ -12,13 +9,13 @@ const groups = [
     fields: [['heroHandle', '账号标识'], ['heroTitle', '首页标题'], ['heroTagline', '个人简介', 'textarea']],
   },
   {
-    key: 'homeProjects', title: '精选项目', hint: '从 Projects 选取或手动添加。修改只影响首页卡片。',
-    options: [...featuredProjects, ...MORE].map(projectSummary),
+    key: 'homeProjects', title: '精选项目', hint: '默认跟随项目管理中的首页推荐。自定义后独立展示，恢复默认可重新同步。',
+    options: config => config.projects.map(projectSummary),
     fields: [['name', '项目名称'], ['stack', '技术栈'], ['summary', '项目简介', 'textarea'], ['url', '项目链接']],
   },
   {
-    key: 'homeActivity', title: '近期动态', hint: '默认显示时间轴最新五条。自定义后按下方顺序展示。',
-    options: milestones.map(activitySummary),
+    key: 'homeActivity', title: '近期动态', hint: '默认显示时间轴前五条。自定义后按下方顺序展示。',
+    options: config => config.timeline.map(activitySummary),
     fields: [['date', '日期'], ['type', '类别'], ['title', '动态标题'], ['url', '动态链接']],
   },
   {
@@ -111,6 +108,7 @@ export function initSiteSettings(panel) {
   let current = 'intro';
   let snapshot;
   let draft;
+  let defaults;
   let pending = false;
   const changed = new Set();
 
@@ -139,7 +137,8 @@ export function initSiteSettings(panel) {
   }
 
   function draw(group) {
-    const { key, fields, title, options } = group;
+    const { key, fields, title } = group;
+    const options = group.options?.(draft);
     const section = sections.get(key);
     section.innerHTML = `<h3>${title}</h3><p class="settings-hint">${group.hint}</p>`;
     if (!Array.isArray(draft[key])) {
@@ -221,6 +220,7 @@ export function initSiteSettings(panel) {
 
   function populate(data) {
     snapshot = data;
+    defaults = getSiteConfig({ projects: data.config.projects, timeline: data.config.timeline });
     draft = structuredClone(getSiteConfig(data.config));
     changed.clear();
     for (const group of groups) draw(group);
@@ -289,5 +289,5 @@ export function initSiteSettings(panel) {
       pending = fieldset.disabled = false;
     }
   };
-  return { open() { if (!snapshot) load(); } };
+  return { open() { if (!snapshot || !changed.size) load(); } };
 }

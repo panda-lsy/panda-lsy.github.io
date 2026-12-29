@@ -1,8 +1,8 @@
 import { fetchPosts } from '../api/content.js';
 import { loadSiteConfig, getSiteValue, validLink } from '../api/site-config.js';
-import { featuredProjects } from '../data/featured-projects.js';
+import { projectIcon } from '../data/project-icons.js';
 import { calendar } from '../utils/calendar.js';
-import farm from '../assets/farm.svg?raw';
+import farm from '../assets/summer-farm.webp';
 
 function escapeText(value) {
   const node = document.createElement('span');
@@ -36,8 +36,8 @@ function linkAttrs(url) {
 }
 
 function projectTile({ name, source, stack, summary, url }) {
-  const icon = featuredProjects.find(p => (p.repo || p.name) === source)?.icon
-    || 'M3 5h7l2 3h9v12H3Z';
+  const project = getSiteValue('projects').find(p => p.id === source || (p.repo || p.name) === source);
+  const icon = projectIcon(project?.id);
   return `<a class="home-project" ${linkAttrs(url)}>
     <div class="home-project__top">
       <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icon}"/></svg>
@@ -86,7 +86,7 @@ export function renderHome(app) {
           <p class="home-intro"></p>
           <div class="home-links"></div>
         </div>
-        ${farm}
+        <img class="home-farm" src="${farm}" width="1672" height="941" fetchpriority="high" alt="" />
       </section>
       <section>
         ${sectionHeader('精选项目', '#/projects', '全部项目')}

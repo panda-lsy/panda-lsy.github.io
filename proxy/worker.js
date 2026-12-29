@@ -365,6 +365,44 @@ async function handleComment(request, env, db, rawId) {
   throw new HttpError('Method not allowed', 405);
 }
 
+function validCatalogUrl(url) {
+  return typeof url === 'string' && (/^#\/[a-z0-9/?&=_.%+-]*$/i.test(url)
+    || (/^https?:\/\//i.test(url) && URL.canParse(url)));
+}
+
+function validateCatalog(key, entries) {
+  const seen = new Set();
+  const projects = key === 'projects';
+  const fields = projects ? ['name', 'desc', 'stack', 'summary', 'repo', 'group'] : ['title', 'date', 'type', 'excerpt', 'url'];
+  const allowed = new Set(['id', ...fields, ...(projects ? ['home', 'stars', 'links'] : [])]);
+  if (!Array.isArray(entries)) throw new HttpError('列表格式无效', 400);
+  for (const item of entries) {
+    if (typeof item?.id !== 'string' || !/^[a-z0-9_-]{1,64}$/i.test(item.id) || seen.has(item.id)
+        || Object.keys(item).some(k => !allowed.has(k))
+        || fields.some(k => k in item && typeof item[k] !== 'string')) {
+      throw new HttpError('条目字段或编号无效', 400);
+    }
+    seen.add(item.id);
+    if (projects) {
+      if (!item.name?.trim() || !item.desc?.trim() || typeof item.home !== 'boolean'
+          || !['featured', 'more', 'contribution'].includes(item.group)
+          || (item.repo && !/^(?!\.{1,2}$)[a-z0-9._-]+$/i.test(item.repo))
+          || ('stars' in item && (!Number.isSafeInteger(item.stars) || item.stars < 0))
+          || !Array.isArray(item.links) || ((!item.repo || item.group === 'contribution') && !item.links.length)
+          || item.links.some(pair => !Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== 'string'
+            || !pair[0].trim() || !validCatalogUrl(pair[1]))) {
+        throw new HttpError('请检查项目名称、介绍、仓库与链接', 400);
+      }
+    } else {
+      const date = item.date;
+      const validDate = /^\d{4}$/.test(date) || (/^\d{4}-\d{2}-\d{2}$/.test(date)
+        && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date);
+      if (!validDate || !item.title?.trim() || !['项目', '获奖', '参会', '开源'].includes(item.type)
+          || !validCatalogUrl(item.url)) throw new HttpError('请检查动态标题、日期、类别与链接', 400);
+    }
+  }
+}
+
 function validateConfigChanges(changes) {
   if (!changes || typeof changes !== 'object' || Array.isArray(changes)) {
     throw new HttpError('设置格式无效', 400);
@@ -377,6 +415,10 @@ function validateConfigChanges(changes) {
   const strings = ['siteName', 'heroHandle', 'heroTitle', 'heroTagline', 'recentTitle', 'recentLink',
     'friendsTitle', 'friendsLinks', 'footerText', 'aboutContent', 'musicPlaylistId'];
   for (const [key, value] of Object.entries(changes)) {
+    if (key === 'projects' || key === 'timeline') {
+      validateCatalog(key, value);
+      continue;
+    }
     if (strings.includes(key) && typeof value === 'string') continue;
     if (!Object.hasOwn(lists, key)) throw new HttpError('设置字段无效', 400);
     if (value === null) continue;
@@ -411,6 +453,9 @@ async function handleConfig(request, env, db) {
     const data = await readJson(request);
     const changes = method === 'PATCH' ? data?.changes : data;
     validateConfigChanges(changes);
+    if (method === 'PUT' && ('projects' in changes || 'timeline' in changes)) {
+      throw new HttpError('请通过带版本号的请求保存列表', 400);
+    }
     const conflict = '设置已在其他窗口更新，请重新加载后再保存。';
     if (method === 'PATCH' && data.revision !== revision) throw new HttpError(conflict, 409);
     config = { ...config, ...changes };

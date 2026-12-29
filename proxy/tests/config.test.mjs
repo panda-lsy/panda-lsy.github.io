@@ -50,4 +50,29 @@ test('site settings persist across clients, preserve unrelated values and reject
   await api({ method, user, data: { changes: { homeActivity: null, homeProjects: [] }, revision: saved.revision } });
   assert.equal((await api()).homeActivity, null);
   assert.deepEqual((await api()).homeProjects, []);
+
+  const catalog = JSON.parse(await readFile('../src/data/catalog.json', 'utf8'));
+  const before = await api({ versioned: true });
+  const seeded = await api({ method, user, data: { changes: catalog, revision: before.revision } });
+  assert.deepEqual(seeded.config.projects, catalog.projects);
+  assert.deepEqual(seeded.config.timeline, catalog.timeline);
+  const p = catalog.projects[0];
+  const event = catalog.timeline[0];
+  for (const invalid of [
+    { projects: [p, p] }, { projects: [{ ...p, links: [['Click', 'javascript:alert(1)']] }] },
+    { projects: [{ ...p, repo: '../invalid' }] }, { projects: [{ ...p, stars: -1 }] },
+    { timeline: [{ ...event, date: '2026-02-29' }] }, { timeline: [{ ...event, type: '文章' }] },
+    { timeline: [{ ...event, url: 'data:text/html,bad' }] }, { timeline: null },
+  ]) {
+    await api({ method, user, data: { changes: invalid, revision: seeded.revision }, status: 400 });
+  }
+  await api({ method: 'PUT', user, data: catalog, status: 400 });
+  const reordered = [...catalog.timeline].reverse();
+  const sorted = await api({ method, user, data: { changes: { timeline: reordered }, revision: seeded.revision } });
+  await api({ method, user, data: { changes: { projects: [] }, revision: seeded.revision }, status: 409 });
+  await api({ method, user, data: { changes: { projects: [] }, revision: sorted.revision } });
+  const final = await api();
+  assert.deepEqual(final.projects, []);
+  assert.deepEqual(final.timeline, reordered);
+  assert.equal(final.heroTitle, changes.heroTitle);
 });

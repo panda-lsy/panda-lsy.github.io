@@ -62,6 +62,17 @@
 .home-farm {
   width: 100%;
   height: auto;
+  filter: contrast(1.08);
+}
+
+[data-theme="dark"] .home-farm {
+  filter: contrast(1.08) invert(93.33%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .home-farm {
+    filter: contrast(1.08) invert(93.33%);
+  }
 }
 
 .home-heading {

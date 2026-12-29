@@ -1,0 +1,48 @@
+.admin-nav { flex-wrap: wrap; row-gap: 0; }
+.catalog { overflow-wrap: anywhere; }
+.catalog fieldset { min-width: 0; border: none; padding: 0; }
+.catalog .admin-section__header a, .catalog-status, .catalog [role=alert] { font-size: var(--font-size-sm); }
+.catalog .admin-section__header a:hover { text-decoration: underline; }
+.catalog .btn:disabled { opacity: .4; cursor: default; }
+.catalog-list h3 { margin: var(--space-8) 0 var(--space-3); font-size: var(--font-size-base); }
+.catalog-list article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  padding-block: var(--space-4);
+  border-top: 1px solid var(--color-border);
+  scroll-margin-block: 7rem;
+}
+.catalog-list span { font: var(--font-size-xs) var(--font-mono); color: var(--color-text-secondary); }
+.catalog-list h4 { font-size: var(--font-size-base); font-weight: 500; }
+.catalog-list .settings-tools { grid-area: 1 / 2 / 3 / 3; margin: 0; }
+.catalog-status:not(:empty) { position: sticky; bottom: 0; background: var(--color-bg); padding: var(--space-3) 0; }
+.catalog dialog {
+  margin: auto;
+  padding: var(--space-6) var(--space-6) 0;
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+  background: var(--color-bg);
+  width: min(44rem, 94vw);
+  max-height: 88dvh;
+  overscroll-behavior: contain;
+}
+.catalog dialog::backdrop { background: rgb(0 0 0 / 45%); }
+body:has(.catalog dialog[open]) { overflow: hidden; }
+.catalog dialog h3 { margin-bottom: var(--space-6); }
+.catalog .settings-controls { bottom: 0; margin-top: var(--space-4); }
+.catalog [role=alert]:not(:empty) { margin-top: var(--space-3); }
+.catalog-extra:not(:empty) { margin-top: var(--space-4); font-size: var(--font-size-sm); }
+.catalog-link { display: grid; grid-template-columns: 1fr 2fr auto; gap: var(--space-3); align-items: end; margin-bottom: var(--space-3); }
+.catalog-link .input { display: block; margin-top: var(--space-1); }
+.catalog .input, .catalog-link label { width: 100%; min-width: 0; }
+@media (max-width: 760px) {
+  .admin-nav { gap: 0 var(--space-3); }
+  .admin-nav button { font-size: var(--font-size-sm); }
+  .catalog-list article { grid-template-columns: minmax(0,1fr); }
+  .catalog-list .settings-tools { grid-area: auto; margin-top: var(--space-2); gap: var(--space-1); }
+  .catalog-list .btn { padding-inline: var(--space-2); }
+  .catalog dialog { padding: var(--space-4) var(--space-4) 0; }
+  .catalog-link { grid-template-columns: minmax(0,1fr); background: var(--color-surface); padding: var(--space-3); }
+}

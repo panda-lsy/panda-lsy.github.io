@@ -3,6 +3,7 @@ import { checkAdminAccess } from '../api/auth.js';
 import { showToast } from '../components/toast.js';
 import { initAdminPosts } from '../components/admin-posts.js';
 import { initAdminComments } from '../components/admin-comments.js';
+import { initCatalog } from '../components/admin-catalog.js';
 import { initSiteSettings } from '../components/site-settings.js';
 import { clearUser, renderHeader } from '../components/header.js';
 import { navigate } from '../router.js';
@@ -13,7 +14,7 @@ export async function renderAdmin(app, _, params) {
 
   if (!pat) {
     const tab = params.get('tab');
-    navigate(['comments', 'settings'].includes(tab) ? '/login?return=' + tab : '/login');
+    navigate(['comments', 'settings', 'projects', 'timeline'].includes(tab) ? '/login?return=' + tab : '/login');
     return;
   }
 
@@ -71,12 +72,16 @@ function renderDashboard(app, user, params) {
         <nav class="admin-nav" aria-label="后台导航">
           <button data-section="posts">文章管理</button>
           <button data-section="comments">评论管理</button>
+          <button data-section="projects">项目管理</button>
+          <button data-section="timeline">时间轴管理</button>
           <button data-section="settings">站点设置</button>
         </nav>
 
         <section class="admin-section" id="admin-posts"></section>
 
         <section class="admin-section" id="admin-comments" hidden></section>
+        <section class="admin-section" id="admin-projects" hidden></section>
+        <section class="admin-section" id="admin-timeline" hidden></section>
         <section class="admin-section" id="admin-settings" hidden></section>
       </div>
     </div>
@@ -89,6 +94,8 @@ function renderDashboard(app, user, params) {
   const tabs = [...app.querySelectorAll('.admin-nav button')];
   const comments = initAdminComments(app.querySelector('#admin-comments'), user.login);
   const settings = initSiteSettings(app.querySelector('#admin-settings'));
+  const projects = initCatalog(app.querySelector('#admin-projects'), 'projects');
+  const timeline = initCatalog(app.querySelector('#admin-timeline'), 'timeline');
   let postsLoaded = false;
   function select(section) {
     for (const tab of tabs) {
@@ -97,6 +104,8 @@ function renderDashboard(app, user, params) {
       app.querySelector('#admin-' + tab.dataset.section).hidden = !selected;
     }
     if (section === 'comments') comments.refresh();
+    if (section === 'projects') projects.open();
+    if (section === 'timeline') timeline.open();
     if (section === 'settings') settings.open();
     if (section === 'posts' && !postsLoaded) {
       postsLoaded = true;

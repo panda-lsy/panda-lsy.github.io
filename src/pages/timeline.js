@@ -1,6 +1,5 @@
 import { fetchPublishedPosts } from '../api/content.js';
 import { getSiteValue } from '../api/site-config.js';
-import { milestones } from '../data/milestones.js';
 import { calendar } from '../utils/calendar.js';
 
 async function loadArticles() {
@@ -15,7 +14,7 @@ function entryLink(entry) {
   const link = document.createElement('a');
   link.className = 'timeline__item';
   link.href = entry.url;
-  const external = entry.url.startsWith('https://');
+  const external = /^https?:/i.test(entry.url);
   if (external) {
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
@@ -51,14 +50,15 @@ function entryLink(entry) {
 }
 
 function renderGroups(body, entries) {
-  const groups = new Map();
+  const groups = [];
   for (const entry of entries) {
     const month = entry.date.slice(0, 7);
-    if (!groups.has(month)) groups.set(month, []);
-    groups.get(month).push(entry);
+    if (groups.at(-1)?.[0] !== month) groups.push([month, []]);
+    groups.at(-1)[1].push(entry);
   }
 
   body.replaceChildren();
+  if (!entries.length) body.textContent = '暂无时间轴记录。';
   for (const [key, items] of groups) {
     const [year, month] = key.split('-');
     const group = document.createElement('section');
@@ -92,9 +92,16 @@ export function renderTimeline(app) {
   const body = app.querySelector('.timeline');
   const status = app.querySelector('.timeline-status');
   let selected = '全部';
-  let entries = [...milestones];
+  let articles = [];
 
   function update() {
+    // Preserve manual order. Insert published posts by date without moving managed records.
+    const entries = [...getSiteValue('timeline')];
+    for (const article of articles) {
+      const index = entries.findIndex(entry => entry.date < article.date);
+      entries.splice(index < 0 ? entries.length : index, 0, article);
+    }
+    if (!entries.some(entry => entry.type === selected)) selected = '全部';
     for (const button of filters.children) {
       const subset = button.value === '全部' ? entries : entries.filter(e => e.type === button.value);
       button.textContent = `${button.value} ${subset.length}`;
@@ -114,14 +121,15 @@ export function renderTimeline(app) {
     };
     filters.append(button);
   }
-  entries.sort((a, b) => b.date.localeCompare(a.date));
+  window.addEventListener('site-config-change', update);
   update();
-  loadArticles().then(articles => {
+  loadArticles().then(posts => {
     if (!body.isConnected) return;
-    entries = [...milestones, ...articles].sort((a, b) => b.date.localeCompare(a.date));
+    articles = posts;
     status.textContent = '';
     update();
   }).catch(() => {
     status.textContent = '文章暂时无法加载，其他记录仍可查看。';
   });
+  return () => window.removeEventListener('site-config-change', update);
 }

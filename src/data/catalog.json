@@ -1,0 +1,532 @@
+{
+  "projects": [
+    {
+      "id": "p1",
+      "group": "featured",
+      "home": true,
+      "name": "SVL · 星露谷物语启动器",
+      "summary": "管理多套 Mod 和整合包，开发版还能在电脑和手机之间互传农场存档。",
+      "repo": "SVL-StardewValleyLauncher",
+      "stars": 19,
+      "stack": "Avalonia · .NET 10",
+      "desc": "在 Windows、macOS 和 Linux 上管理多套游戏实例、Mod 和整合包。桌面新版已开放预览，Android 版正在真机测试中。",
+      "links": [
+        [
+          "官网",
+          "https://svl.qzz.io/"
+        ],
+        [
+          "使用手册",
+          "https://wiki.svl.qzz.io/"
+        ]
+      ]
+    },
+    {
+      "id": "p2",
+      "group": "featured",
+      "home": false,
+      "name": "ClearSky · 晴空",
+      "repo": "ClearSky",
+      "stars": 1,
+      "stack": "ASR · TTS",
+      "desc": "基于 OpenSky 二次开发的桌面语音助手。用自定义唤醒词和本地声纹识别启动对话，支持离线中英文识别与语音播报。",
+      "links": [
+        [
+          "项目主页",
+          "https://shengxia.me/ClearSky/"
+        ]
+      ]
+    },
+    {
+      "id": "p3",
+      "group": "featured",
+      "home": true,
+      "name": "ChemVision",
+      "summary": "从化合物名称或图片出发，查询、绘制并修改分子结构。",
+      "repo": "ChemVision",
+      "stars": 2,
+      "stack": "Flutter · Dart",
+      "desc": "输入化合物名称或导入结构图片，得到可编辑的分子结构。通过 SMILES 连接化学数据库、结构编辑器和 AI 辅导工具。",
+      "links": [
+        [
+          "在线体验",
+          "https://chemvision.qzz.io/"
+        ],
+        [
+          "部署笔记",
+          "#/posts/2"
+        ]
+      ]
+    },
+    {
+      "id": "p4",
+      "group": "featured",
+      "home": true,
+      "name": "LocalPulse Edge",
+      "summary": "在本地筛选评论，找出值得优先处理的问题，并附上原始证据。",
+      "repo": "localpulse-edge",
+      "stars": 0,
+      "stack": "OpenVINO · MCP",
+      "desc": "在 Intel AI PC 上用 NPU 初筛 588 条评论，交给 GPU 深度复核其中 48 条。获英特尔 × 魔搭智能体技能创新大赛优胜奖。",
+      "links": [
+        [
+          "魔搭 Skill",
+          "https://www.modelscope.cn/skills/mcshengxia/localpulse-edge"
+        ],
+        [
+          "技术实践",
+          "#/posts/5"
+        ],
+        [
+          "决赛记录",
+          "#/posts/4"
+        ]
+      ]
+    },
+    {
+      "id": "p5",
+      "group": "featured",
+      "home": false,
+      "name": "赛事通",
+      "repo": "saishi-tong",
+      "stars": 0,
+      "stack": "SearchPro · SQLite",
+      "desc": "用元宝搜索发现开发者赛事和技术征文，核对官网与截止日期后整理成中文赛历。可按关键词、举办形式和地区筛选。",
+      "links": [
+        [
+          "查看赛历",
+          "https://competition.shengxia.me/"
+        ],
+        [
+          "开发记录",
+          "#/posts/6"
+        ]
+      ]
+    },
+    {
+      "id": "p6",
+      "group": "featured",
+      "home": false,
+      "name": "赛博折磨王",
+      "stack": "Three.js · Rapier",
+      "desc": "把“证明你是人类”做成十二道 3D 物理谜题。用 Lux3D 生成场景模型，让玩家凭空间直觉和物理常识闯关。",
+      "links": [
+        [
+          "魔搭创空间",
+          "https://www.modelscope.cn/studios/mcshengxia/are-you-human-3d"
+        ]
+      ]
+    },
+    {
+      "id": "p7",
+      "group": "more",
+      "home": false,
+      "name": "ChainGuard · 链智护",
+      "desc": "面向 AI 训练数据的版权保护系统，支持作品登记、图像特征提取和侵权检测，提供 Web、Windows 与 Android 客户端。",
+      "links": [
+        [
+          "在线体验",
+          "https://chainguard.qzz.io/"
+        ],
+        [
+          "特征提取组件",
+          "https://github.com/panda-lsy/gradio-ChainGuard-feature_extractor"
+        ]
+      ]
+    },
+    {
+      "id": "p8",
+      "group": "more",
+      "home": false,
+      "name": "积存金交易模拟器",
+      "repo": "gold-trading",
+      "stars": 2,
+      "desc": "在模拟行情旁嵌入本地 AI 侧边栏，用语音提问、分析 K 线截图并听取行情播报。",
+      "links": [
+        [
+          "构建实录",
+          "#/posts/7"
+        ]
+      ]
+    },
+    {
+      "id": "p9",
+      "group": "more",
+      "home": false,
+      "name": "ChemVision Skill",
+      "repo": "chemvision-skill",
+      "stars": 1,
+      "desc": "让 Agent 调用 PubChem 和 OPSIN 查询化学数据，绘制分子结构、排版化学方程式。",
+      "links": [
+        [
+          "魔搭 Skill",
+          "https://www.modelscope.cn/skills/mcshengxia/chemvision"
+        ],
+        [
+          "开发实践",
+          "#/posts/8"
+        ]
+      ]
+    },
+    {
+      "id": "p10",
+      "group": "more",
+      "home": false,
+      "name": "本地社交媒体舆情分析 Skill",
+      "repo": "social-sentiment-analyzer",
+      "stars": 0,
+      "desc": "用 Qwen 和随机森林分析本地评论，提取话题、判断情感倾向并生成可视化报告。",
+      "links": [
+        [
+          "项目笔记",
+          "#/posts/9"
+        ]
+      ]
+    },
+    {
+      "id": "p11",
+      "group": "more",
+      "home": false,
+      "name": "SVL Wiki",
+      "repo": "SVL-Wiki",
+      "stars": 1,
+      "desc": "从首次启动到整合包管理的图文手册，持续记录 Android 真机测试和存档互传进展。",
+      "links": [
+        [
+          "阅读手册",
+          "https://wiki.svl.qzz.io/"
+        ],
+        [
+          "Android 进展",
+          "https://github.com/panda-lsy/SVL-Wiki/blob/main/docs/android/Overview.md"
+        ]
+      ]
+    },
+    {
+      "id": "p12",
+      "group": "more",
+      "home": false,
+      "name": "星露谷社区本地化",
+      "repo": "StardewValley-Community-Localization",
+      "stars": 2,
+      "desc": "为 Mod 和整合包整理中文名称、简介、前置依赖与冲突信息，供 SVL 等工具复用。",
+      "links": []
+    },
+    {
+      "id": "p13",
+      "group": "more",
+      "home": false,
+      "name": "HNNU-Wiki · 海师学生互助手册",
+      "repo": "HNNU-IC-Manual",
+      "stars": 0,
+      "desc": "在 Freakz3z 原作的 Fork 上继续维护，整理海南师范大学的学习资源、学科竞赛、校园生活和学生权益指南。",
+      "links": [
+        [
+          "阅读目录",
+          "https://github.com/panda-lsy/HNNU-IC-Manual/blob/main/SUMMARY.md"
+        ]
+      ]
+    },
+    {
+      "id": "p14",
+      "group": "more",
+      "home": false,
+      "name": "盛夏的个人博客",
+      "repo": "panda-lsy.github.io",
+      "stars": 0,
+      "desc": "本站使用 Vite 和原生 JavaScript 构建。Cloudflare Workers 提供内容接口，D1 保存文章与评论，R2 存放配图。",
+      "links": [
+        [
+          "文章归档",
+          "#/posts"
+        ]
+      ]
+    },
+    {
+      "id": "p15",
+      "group": "contribution",
+      "home": false,
+      "name": "Freakz2z/dsh-remote-workbench #1",
+      "desc": "增加 Windows 主机指标采集，修复 SSH 凭据保存问题。",
+      "links": [
+        [
+          "Pull Request",
+          "https://github.com/Freakz2z/dsh-remote-workbench/pull/1"
+        ]
+      ]
+    },
+    {
+      "id": "p16",
+      "group": "contribution",
+      "home": false,
+      "name": "komeiji-cobalt/dsh-isaac-widget #1",
+      "desc": "增加八种以撒泡泡预设，支持从菜单切换。",
+      "links": [
+        [
+          "Pull Request",
+          "https://github.com/komeiji-cobalt/dsh-isaac-widget/pull/1"
+        ]
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "id": "t1",
+      "date": "2026-12-29",
+      "type": "项目",
+      "title": "SVL 桌面开发版加入独立 Mod 方案",
+      "excerpt": "在 Mod 管理页切换方案，按各自的配置启动 SMAPI。",
+      "url": "https://github.com/panda-lsy/SVL-StardewValleyLauncher/commit/96f40a74b"
+    },
+    {
+      "id": "t2",
+      "date": "2026-12-29",
+      "type": "项目",
+      "title": "个人博客更新 Projects 页面",
+      "excerpt": "整理公开作品、开发笔记和开源贡献，接入 GitHub Stars。",
+      "url": "#/projects"
+    },
+    {
+      "id": "t3",
+      "date": "2026-12-28",
+      "type": "项目",
+      "title": "SVL Wiki 更新农场存档互传指南",
+      "excerpt": "记录电脑与手机之间的存档备份、恢复和双向配对，以及 Android 真机测试进展。",
+      "url": "https://github.com/panda-lsy/SVL-Wiki/commit/ff1d42317"
+    },
+    {
+      "id": "t4",
+      "date": "2026-12-26",
+      "type": "开源",
+      "title": "继续维护 HNNU-Wiki 海师学生互助手册",
+      "excerpt": "在原项目的 Fork 上更新综合测评和学生权益资料，保留旧链接并改善移动端阅读体验。",
+      "url": "https://github.com/panda-lsy/HNNU-IC-Manual/commit/51031c4bd"
+    },
+    {
+      "id": "t5",
+      "date": "2026-12-21",
+      "type": "项目",
+      "title": "ClearSky 发布 v0.4.0",
+      "excerpt": "基于 OpenSky 二次开发的中英文桌面语音助手。",
+      "url": "https://github.com/panda-lsy/ClearSky/releases/tag/v0.4.0"
+    },
+    {
+      "id": "t6",
+      "date": "2026-12-19",
+      "type": "项目",
+      "title": "ClearSky 发布 v0.3.3",
+      "excerpt": "补充中文说明、语音合成指南和项目展示页。",
+      "url": "https://github.com/panda-lsy/ClearSky/releases/tag/v0.3.3"
+    },
+    {
+      "id": "t7",
+      "date": "2026-12-18",
+      "type": "项目",
+      "title": "ClearSky 发布 v0.3.2",
+      "excerpt": "加入中文语音识别和多来源模型管理，完善中文语音指令的风险提示。",
+      "url": "https://github.com/panda-lsy/ClearSky/releases/tag/v0.3.2"
+    },
+    {
+      "id": "t8",
+      "date": "2026-12-09",
+      "type": "项目",
+      "title": "ChemVision 发布 v1.0.68+69",
+      "excerpt": "恢复登录页的密码显示切换，补充回归测试，并将 Android 构建固定到 JDK 17。",
+      "url": "https://github.com/panda-lsy/ChemVision/releases/tag/v1.0.68%2B69"
+    },
+    {
+      "id": "t9",
+      "date": "2026-11-19",
+      "type": "开源",
+      "title": "DSH 远程工作台合并了我的 PR #1",
+      "excerpt": "为 Freakz2z/dsh-remote-workbench 增加 Windows 主机指标采集，修复 SSH 凭据保存问题。",
+      "url": "https://github.com/Freakz2z/dsh-remote-workbench/pull/1"
+    },
+    {
+      "id": "t10",
+      "date": "2026-11-18",
+      "type": "项目",
+      "title": "在魔搭更新《赛博折磨王》",
+      "excerpt": "用 Lux3D、Three.js 和 Rapier 做了十二道考验空间直觉的 3D 物理谜题。",
+      "url": "https://www.modelscope.cn/studios/mcshengxia/are-you-human-3d"
+    },
+    {
+      "id": "t11",
+      "date": "2026-11-04",
+      "type": "项目",
+      "title": "SVL 开始 Android 启动器预览开发",
+      "excerpt": "加入 Android 启动器预览和独立游戏导入流程，进入移动端适配阶段。",
+      "url": "https://github.com/panda-lsy/SVL-StardewValleyLauncher/commit/bbc31fdec"
+    },
+    {
+      "id": "t12",
+      "date": "2026-11-03",
+      "type": "项目",
+      "title": "SVL 发布 v1.2.0.0 新架构预览版",
+      "excerpt": "从 WPF 迁到 Avalonia 和 .NET 10，首次提供 Windows、macOS 与 Linux 三个平台的新架构预览包。",
+      "url": "https://github.com/panda-lsy/SVL-StardewValleyLauncher/releases/tag/v1.2.0.0"
+    },
+    {
+      "id": "t13",
+      "date": "2026-11-02",
+      "type": "开源",
+      "title": "以撒桌面组件合并了我的 PR #1",
+      "excerpt": "为 komeiji-cobalt/dsh-isaac-widget 增加八种以撒泡泡预设，支持从菜单切换。",
+      "url": "https://github.com/komeiji-cobalt/dsh-isaac-widget/pull/1"
+    },
+    {
+      "id": "t14",
+      "date": "2026-10-31",
+      "type": "项目",
+      "title": "ChemVision 发布 v1.0.66+67",
+      "excerpt": "Web 版改为从本站加载 Flutter 引擎和字体。",
+      "url": "https://github.com/panda-lsy/ChemVision/releases/tag/v1.0.66%2B67"
+    },
+    {
+      "id": "t15",
+      "date": "2026-10-28",
+      "type": "项目",
+      "title": "ChemVision 发布 v1.0.65+66",
+      "excerpt": "改用系统语音识别服务，并整理开放原子 2026 参赛材料。",
+      "url": "https://github.com/panda-lsy/ChemVision/releases/tag/v1.0.65%2B66"
+    },
+    {
+      "id": "t16",
+      "date": "2026-10-28",
+      "type": "项目",
+      "title": "赛事通发布 v0.2.2",
+      "excerpt": "改进元宝搜索结果的审核流程和赛历时效性。",
+      "url": "https://github.com/panda-lsy/saishi-tong/releases/tag/v0.2.2"
+    },
+    {
+      "id": "t17",
+      "date": "2026-10-26",
+      "type": "项目",
+      "title": "赛事通发布 v0.2.0 和 v0.2.1",
+      "excerpt": "把检索、来源核验和人工审核串成开发者赛历，当天修正了技术征文的收录范围。",
+      "url": "https://github.com/panda-lsy/saishi-tong/releases"
+    },
+    {
+      "id": "t18",
+      "date": "2026-10-08",
+      "type": "项目",
+      "title": "ChemVision 发布 v1.0.63+64 和 v1.0.64+65",
+      "excerpt": "接入 Supabase 登录与托管的 DeepSeek 调用额度。",
+      "url": "https://github.com/panda-lsy/ChemVision/releases/tag/v1.0.64%2B65"
+    },
+    {
+      "id": "t19",
+      "date": "2026-09-23",
+      "type": "获奖",
+      "title": "LocalPulse Edge 获英特尔 × 魔搭智能体技能创新大赛优胜奖",
+      "excerpt": "在苏州总决赛展示本地舆情分析流程。NPU 初筛 588 条评论，GPU 深度复核其中 48 条。",
+      "url": "https://www.51openlab.com/article/943/"
+    },
+    {
+      "id": "t20",
+      "date": "2026-09-22",
+      "type": "参会",
+      "title": "在苏州参加 Intel Connection 2026",
+      "excerpt": "9 月 22 至 23 日，在苏州国际博览中心参加英特尔技术创新与产业生态大会，记录 AI PC 展区与项目路演。",
+      "url": "#/posts/4"
+    },
+    {
+      "id": "t21",
+      "date": "2026-09-14",
+      "type": "开源",
+      "title": "合并星露谷社区本地化贡献 #33",
+      "excerpt": "为 Pokehaan Dew 整合包更新中文本地化条目。",
+      "url": "https://github.com/panda-lsy/StardewValley-Community-Localization/pull/33"
+    },
+    {
+      "id": "t22",
+      "date": "2026-09-09",
+      "type": "项目",
+      "title": "LocalPulse Edge 发布 v0.1.0",
+      "excerpt": "开源在 Intel AI PC 上运行的舆情决策 Skill，附带合成评论样例。",
+      "url": "https://github.com/panda-lsy/localpulse-edge/releases/tag/v0.1.0"
+    },
+    {
+      "id": "t23",
+      "date": "2026-09-08",
+      "type": "项目",
+      "title": "个人博客迁移到 Cloudflare",
+      "excerpt": "将文章和评论从 GitHub Issues 迁到 D1，用 Workers 提供接口，配图存入 R2。",
+      "url": "https://github.com/panda-lsy/panda-lsy.github.io/compare/8096eaa...e6bccb7"
+    },
+    {
+      "id": "t24",
+      "date": "2026-07-26",
+      "type": "项目",
+      "title": "本地社交媒体舆情分析 Skill 加入情感分析与点赞预测",
+      "url": "https://github.com/panda-lsy/social-sentiment-analyzer/commit/9462ed410"
+    },
+    {
+      "id": "t25",
+      "date": "2026-07-04",
+      "type": "项目",
+      "title": "ChemVision Skill 发布 v3.3.0",
+      "excerpt": "适配 PilotDeck 和跨平台部署，避免与 Agent 主进程的端口冲突。",
+      "url": "https://github.com/panda-lsy/chemvision-skill/releases/tag/v3.3.0"
+    },
+    {
+      "id": "t26",
+      "date": "2026-06-13",
+      "type": "项目",
+      "title": "ChemVision 发布 v1.0.6+7",
+      "url": "https://github.com/panda-lsy/ChemVision/releases/tag/v1.0.6%2B7"
+    },
+    {
+      "id": "t27",
+      "date": "2026-05-31",
+      "type": "项目",
+      "title": "ChemVision Skill 发布 v3.2.0",
+      "url": "https://github.com/panda-lsy/chemvision-skill/releases/tag/v3.2.0"
+    },
+    {
+      "id": "t28",
+      "date": "2026-05-30",
+      "type": "项目",
+      "title": "ChemVision Skill 发布 v3.1.0",
+      "excerpt": "让 Agent 查询化学数据库，返回分子结构和化学方程式。",
+      "url": "https://github.com/panda-lsy/chemvision-skill/releases/tag/v3.1.0"
+    },
+    {
+      "id": "t29",
+      "date": "2026-04-02",
+      "type": "项目",
+      "title": "积存金交易模拟器改进语音合成与重播",
+      "url": "https://github.com/panda-lsy/gold-trading/commit/dcd7f038f"
+    },
+    {
+      "id": "t30",
+      "date": "2026-03-24",
+      "type": "项目",
+      "title": "SVL 发布 v1.1.8.6",
+      "url": "https://github.com/panda-lsy/SVL-StardewValleyLauncher/releases/tag/v1.1.8.6"
+    },
+    {
+      "id": "t31",
+      "date": "2026-03-01",
+      "type": "项目",
+      "title": "星露谷物语启动器 SVL 首次发布",
+      "excerpt": "发布 v1.0.0，开始在 GitHub 维护自己的星露谷启动器。",
+      "url": "https://github.com/panda-lsy/SVL-StardewValleyLauncher/releases/tag/v1.0.0"
+    },
+    {
+      "id": "t32",
+      "date": "2025-05-13",
+      "type": "项目",
+      "title": "提交链智护图像特征提取组件的首版代码",
+      "url": "https://github.com/panda-lsy/gradio-ChainGuard-feature_extractor/commit/e5c21301f"
+    },
+    {
+      "id": "t33",
+      "date": "2024",
+      "type": "获奖",
+      "title": "海南省大学生 RPA+AI 创新挑战赛省级二等奖",
+      "excerpt": "参赛作品《AI 驱动的社交媒体热点追踪与分析系统》。",
+      "url": "https://github.com/panda-lsy/RPA-AI-2024-My-Project"
+    }
+  ]
+}

@@ -2,14 +2,13 @@ import { fetchConfigSnapshot, saveConfig } from './content.js';
 import { get, set } from '../utils/storage.js';
 import { REPO_OWNER } from './config.js';
 import defaultAbout from '../data/about.md?raw';
-import { featuredProjects } from '../data/featured-projects.js';
-import { milestones } from '../data/milestones.js';
+import catalog from '../data/catalog.json';
 
 export function projectSummary(project) {
   return {
-    source: project.repo || project.name, name: project.name, stack: project.stack || '',
+    source: project.id, name: project.name, stack: project.stack || '',
     summary: project.summary || project.desc,
-    url: project.links?.[0]?.[1] || `https://github.com/${REPO_OWNER}/${project.repo}`,
+    url: project.links?.[0]?.[1] || (project.repo ? `https://github.com/${REPO_OWNER}/${project.repo}` : '#/projects'),
   };
 }
 
@@ -22,8 +21,7 @@ export const defaults = {
   heroHandle: '@panda-lsy',
   heroTitle: '你好，我是盛夏',
   heroTagline: '我写跨平台应用，也在自己的电脑上跑 AI。这里记录我怎么做游戏启动器、画分子结构，偶尔也聊聊比赛和开源。',
-  homeProjects: featuredProjects.filter(p => p.summary).map(projectSummary),
-  homeActivity: [...milestones].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map(activitySummary),
+  ...catalog,
   socialLinks: [
     { name: 'GitHub', url: 'https://github.com/panda-lsy', placement: 'both' },
     { name: '魔搭社区', url: 'https://www.modelscope.cn/profile/mcshengxia', placement: 'home' },
@@ -79,8 +77,14 @@ export async function loadSiteConfig() {
 
 export function getSiteConfig(source = cached) {
   const config = { ...defaults, ...source };
-  for (const key of ['homeProjects', 'homeActivity', 'socialLinks']) {
+  for (const key of ['projects', 'timeline', 'socialLinks']) {
     if (!Array.isArray(config[key])) config[key] = defaults[key];
+  }
+  if (!Array.isArray(config.homeProjects)) {
+    config.homeProjects = config.projects.filter(p => p.home).map(projectSummary);
+  }
+  if (!Array.isArray(config.homeActivity)) {
+    config.homeActivity = config.timeline.slice(0, 5).map(activitySummary);
   }
   if (!config.aboutContent?.trim()) config.aboutContent = defaultAbout;
   return config;
