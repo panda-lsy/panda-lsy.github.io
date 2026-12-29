@@ -22,45 +22,51 @@ const TOOLBAR_ITEMS = [
   { label: '↑', title: 'Upload Image', action: 'upload-image' },
 ];
 
-export function createPostEditor({ post, onSave, onCancel }) {
+export function createPostEditor({ post, login, onSave, onCancel }) {
   const el = document.createElement('div');
   el.className = 'editor-full';
 
-  const isEdit = !!post;
-  const labels = (post?.labels || []).filter(l => l !== 'post' && l !== 'site-config').join(', ');
-
-  // Restore draft if creating new post
-  const draft = !isEdit ? get(AUTOSAVE_KEY) : null;
-  const initTitle = draft?.title || post?.title || '';
-  const initBody = draft?.body || stripExcerpt(post?.body || '');
-  const initLabels = draft?.labels || labels;
-  const initExcerpt = draft?.excerpt || extractExcerpt(post?.body || '');
+  const published = post?.status === 'published';
+  const closed = post?.status === 'closed';
+  const backupKey = `${AUTOSAVE_KEY}:${login}:${post?.id ?? 'new'}`;
+  const legacy = !post && get(AUTOSAVE_KEY);
+  const backup = get(backupKey) || legacy;
+  const draft = backup && confirm('发现未提交的本机备份，是否恢复？取消将使用当前版本。') ? backup : null;
+  const labels = (post?.labels || []).filter(l => !['post', 'site-config', 'draft'].includes(l)).join(', ');
+  const initTitle = draft?.title ?? post?.title ?? '';
+  const initBody = draft?.body ?? stripExcerpt(post?.body || '');
+  const initLabels = draft?.labels ?? labels;
+  const initExcerpt = draft?.excerpt ?? (extractExcerpt(post?.body || '') || post?.excerpt || '');
+  let saving = false;
+  let uploads = 0;
+  let dirty = Boolean(draft);
 
   el.innerHTML = `
     <div class="editor-full__header">
       <div class="editor-full__header-left">
-        <button class="btn btn--sm" id="editor-back">&larr; Back</button>
-        <span class="editor-full__status" id="editor-status"></span>
+        <button class="btn btn--sm" id="editor-back">&larr; 返回</button>
+        <span class="editor-full__status" id="editor-status" role="status">${draft ? '已恢复本机备份' : published ? '已发布' : closed ? '已关闭' : post ? '云端草稿' : '新文章'}</span>
       </div>
       <div class="editor-full__header-right">
-        <button class="btn btn--sm" id="editor-discard">Discard</button>
-        <button class="btn btn--primary btn--sm" id="editor-publish">${isEdit ? 'Update' : 'Publish'}</button>
+        <button class="btn btn--sm" id="editor-discard">放弃修改</button>
+        <button class="btn btn--sm" id="editor-draft">${published || closed ? '转为草稿' : '保存草稿'}</button>
+        <button class="btn btn--primary btn--sm" id="editor-publish">${published ? '更新文章' : closed ? '保存修改' : '发布文章'}</button>
       </div>
     </div>
 
     <div class="editor-full__title-row">
       <input type="text" class="editor-full__title-input" id="editor-title"
-        value="${escapeAttr(initTitle)}" placeholder="Post title..." />
+        value="${escapeAttr(initTitle)}" aria-label="文章标题" placeholder="文章标题" />
     </div>
 
     <div class="editor-full__labels-row">
       <input type="text" class="input editor-full__labels-input" id="editor-labels"
-        value="${escapeAttr(initLabels)}" placeholder="Labels (comma-separated)" />
+        value="${escapeAttr(initLabels)}" aria-label="文章标签" placeholder="标签，用逗号分隔" />
     </div>
 
     <div class="editor-full__excerpt-row">
       <input type="text" class="input editor-full__excerpt-input" id="editor-excerpt"
-        value="${escapeAttr(initExcerpt)}" placeholder="Brief description (shown on card, optional)" />
+        value="${escapeAttr(initExcerpt)}" aria-label="文章摘要" placeholder="摘要（选填，显示在文章列表）" />
     </div>
 
     <div class="editor-full__toolbar">
@@ -69,14 +75,24 @@ export function createPostEditor({ post, onSave, onCancel }) {
       ).join('')}
     </div>
 
+    <div class="editor-modes" role="group" aria-label="编辑器视图">
+      <button data-mode="edit">撰写</button>
+      <button data-mode="split">分屏</button>
+      <button data-mode="preview">预览</button>
+      <span>Markdown · 实时预览</span>
+    </div>
     <div class="editor-full__body">
     <input type="file" id="editor-image-input" accept="image/*" style="display:none" />
 
       <div class="editor-full__pane editor-full__pane--edit">
-        <textarea class="editor-full__textarea" id="editor-body" placeholder="Write your post in Markdown...">${escapeText(initBody)}</textarea>
+        <textarea class="editor-full__textarea" id="editor-body" aria-label="Markdown 正文" placeholder="用 Markdown 开始写作…">${escapeText(initBody)}</textarea>
       </div>
       <div class="editor-full__pane editor-full__pane--preview">
-        <div class="editor-full__preview post-detail__body" id="editor-preview"></div>
+        <div class="editor-full__preview">
+          <h1 class="post-detail__title"></h1>
+          <div class="post-detail__tags"></div>
+          <div class="post-detail__body" id="editor-preview"></div>
+        </div>
       </div>
     </div>
   `;
@@ -89,12 +105,24 @@ export function createPostEditor({ post, onSave, onCancel }) {
   const statusEl = el.querySelector('#editor-status');
   // Image upload
   const imageInput = el.querySelector('#editor-image-input');
+  const saveDraft = el.querySelector('#editor-draft');
+  const publish = el.querySelector('#editor-publish');
+  const modeButtons = el.querySelectorAll('[data-mode]');
+  function setMode(mode) {
+    el.dataset.view = mode;
+    for (const button of modeButtons) button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
+  }
+  for (const button of modeButtons) button.onclick = () => setMode(button.dataset.mode);
+  setMode(matchMedia('(max-width: 600px)').matches ? 'edit' : 'split');
 
   async function handleImageUpload(file) {
-    if (!file || !file.type.startsWith('image/')) return;
-    showToast('Uploading image...', 'info');
+    if (!file || !file.type.startsWith('image/') || saving) return;
+    uploads++;
+    saveDraft.disabled = publish.disabled = true;
+    showToast('正在上传图片…', 'info');
     try {
       const url = await uploadImage(file);
+      if (!el.isConnected) return;
       const name = file.name.replace(/\.[^.]+$/, '');
       const md = `![${name}](${url})`;
       const start = bodyInput.selectionStart;
@@ -102,9 +130,12 @@ export function createPostEditor({ post, onSave, onCancel }) {
       bodyInput.focus();
       updatePreview();
       scheduleAutosave();
-      showToast('Image uploaded!');
+      showToast('图片已上传');
     } catch (err) {
-      showToast('Upload failed: ' + err.message, 'error');
+      showToast('上传失败：' + err.message, 'error');
+    } finally {
+      uploads--;
+      saveDraft.disabled = publish.disabled = uploads > 0;
     }
   }
 
@@ -138,36 +169,61 @@ export function createPostEditor({ post, onSave, onCancel }) {
     if (file) handleImageUpload(file);
   });
 
-  // Live preview
-  const updatePreview = () => {
+  function readTags() {
+    return [...new Set(labelsInput.value.split(/[,，]/).map(s => s.trim())
+      .filter(s => s && !['draft', 'post', 'site-config'].includes(s)))];
+  }
+
+  const previewTitle = el.querySelector('.post-detail__title');
+  const previewTags = el.querySelector('.post-detail__tags');
+  function updatePreview() {
+    const title = titleInput.value.trim();
+    previewTitle.textContent = title || '未命名文章';
+    previewTags.replaceChildren(...readTags().map(tag => {
+      const span = document.createElement('span');
+      span.className = 'tag';
+      span.textContent = tag;
+      return span;
+    }));
     previewEl.innerHTML = renderMarkdown(bodyInput.value);
-  };
+    const first = previewEl.querySelector('h1,h2,h3,h4,h5,h6');
+    if (first?.tagName === 'H1' && first.textContent.trim() === title) first.remove();
+  }
   updatePreview();
 
-  // Auto-save on input (new posts only)
-  let autosaveTimer = null;
-  const scheduleAutosave = () => {
-    if (isEdit) return;
-    clearTimeout(autosaveTimer);
-    autosaveTimer = setTimeout(() => {
-      set(AUTOSAVE_KEY, {
-        title: titleInput.value,
-        body: bodyInput.value,
-        labels: labelsInput.value,
-        excerpt: excerptInput.value,
-      });
-      statusEl.textContent = 'Draft saved';
-      setTimeout(() => { statusEl.textContent = ''; }, 2000);
-    }, 1000);
+  let timer;
+  function backupLocal() {
+    clearTimeout(timer);
+    const draft = {
+      title: titleInput.value, body: bodyInput.value, labels: labelsInput.value,
+      excerpt: excerptInput.value, updatedAt: Date.now(),
+    };
+    set(backupKey, draft);
+    const saved = get(backupKey)?.updatedAt === draft.updatedAt;
+    statusEl.textContent = saved ? '已备份至本机' : '本机备份失败';
+    return saved;
+  }
+  function scheduleAutosave() {
+    dirty = true;
+    clearTimeout(timer);
+    statusEl.textContent = '正在备份…';
+    timer = setTimeout(backupLocal, 350);
+  }
+  const flush = () => { if (dirty && !saving) backupLocal(); };
+  window.addEventListener('pagehide', flush);
+  el.dispose = () => {
+    window.removeEventListener('pagehide', flush);
+    clearTimeout(timer);
+    el.remove();
   };
+  el.leave = () => { flush(); el.dispose(); };
 
-  bodyInput.addEventListener('input', () => {
-    updatePreview();
-    scheduleAutosave();
-  });
-  titleInput.addEventListener('input', scheduleAutosave);
-  labelsInput.addEventListener('input', scheduleAutosave);
-  excerptInput.addEventListener('input', scheduleAutosave);
+  for (const input of [titleInput, labelsInput, bodyInput, excerptInput]) {
+    input.addEventListener('input', () => {
+      if (input !== excerptInput) updatePreview();
+      scheduleAutosave();
+    });
+  }
 
   // Undo/Redo stacks
   const undoStack = [];
@@ -256,10 +312,6 @@ export function createPostEditor({ post, onSave, onCancel }) {
       e.preventDefault();
       applyWithHistory(bodyInput, 'italic');
     }
-    if ((e.ctrlKey || e.metaKey) && e.key === 's') {
-      e.preventDefault();
-      el.querySelector('#editor-publish').click();
-    }
     if (e.key === 'Tab') {
       e.preventDefault();
       snapshot();
@@ -269,47 +321,73 @@ export function createPostEditor({ post, onSave, onCancel }) {
     }
   });
 
-  // Buttons
-  el.querySelector('#editor-back').addEventListener('click', () => {
-    if (!isEdit) saveDraft();
-    onCancel();
-  });
+  function clearBackup() {
+    clearTimeout(timer);
+    try {
+      remove(backupKey);
+      if (draft && draft === legacy) remove(AUTOSAVE_KEY);
+    } catch {
+      showToast('当前浏览器无法清除本机备份', 'error');
+    }
+  }
 
-  el.querySelector('#editor-discard').addEventListener('click', () => {
-    if (!isEdit) remove(AUTOSAVE_KEY);
+  el.querySelector('#editor-back').onclick = () => {
+    if (dirty && !backupLocal() && !confirm('本机备份失败。确定放弃修改并返回吗？')) return;
     onCancel();
-  });
+  };
+  el.querySelector('#editor-discard').onclick = () => {
+    if ((dirty || backup) && !confirm('放弃本次修改并清除本机备份？云端内容会保留。')) return;
+    clearBackup();
+    onCancel();
+  };
 
-  el.querySelector('#editor-publish').addEventListener('click', () => {
+  async function submit(isDraft) {
+    if (saving || uploads) return;
     const title = titleInput.value.trim();
-    const excerpt = excerptInput.value.trim();
-    const body = injectExcerpt(bodyInput.value, excerpt);
-    const labelsStr = labelsInput.value.trim();
-
     if (!title) {
-      showToast('Title is required', 'error');
+      showToast('请填写文章标题', 'error');
       titleInput.focus();
       return;
     }
-
-    const labels = labelsStr
-      ? labelsStr.split(',').map(s => s.trim()).filter(Boolean)
-      : [];
-
-    if (!isEdit) remove(AUTOSAVE_KEY);
-    onSave({ title, body, labels });
-  });
-
-  function saveDraft() {
-    if (titleInput.value.trim() || bodyInput.value.trim()) {
-      set(AUTOSAVE_KEY, {
-        title: titleInput.value,
-        body: bodyInput.value,
-        labels: labelsInput.value,
-        excerpt: excerptInput.value,
-      });
+    if (!isDraft && labelsInput.value.split(/[,，]/).some(tag => tag.trim().toLowerCase() === 'draft')) {
+      showToast('请使用「保存草稿」或移除 draft 标签后再发布', 'error');
+      labelsInput.focus();
+      return;
+    }
+    if (isDraft && published && !confirm('转为草稿后，读者将无法访问这篇文章。确定撤回吗？')) return;
+    const excerpt = excerptInput.value.trim();
+    const data = {
+      title, body: injectExcerpt(bodyInput.value, excerpt), labels: readTags(), isDraft,
+      state: !isDraft && closed ? 'closed' : 'open',
+    };
+    saving = true;
+    backupLocal();
+    const controls = el.querySelectorAll('input,textarea,button');
+    for (const control of controls) control.disabled = true;
+    statusEl.textContent = '正在保存…';
+    try {
+      await onSave(data);
+      clearBackup();
+      showToast(isDraft ? '草稿已保存到云端' : closed ? '修改已保存，文章仍为关闭状态' : '文章已发布');
+      onCancel();
+    } catch (err) {
+      statusEl.textContent = '保存失败，请重试';
+      showToast('保存失败：' + err.message, 'error');
+    } finally {
+      saving = false;
+      for (const control of controls) control.disabled = false;
     }
   }
+  saveDraft.onclick = () => submit(true);
+  publish.onclick = () => submit(false);
+  el.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      if (saving || e.repeat) return;
+      if (!post || post.isDraft) saveDraft.click();
+      else backupLocal();
+    }
+  });
 
   return el;
 }

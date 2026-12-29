@@ -133,13 +133,15 @@ async function handlePostsCollection(request, env, db, url) {
 
     const posts = (dataResult.results || []).map(toPost);
     const total = Number(countResult.results?.[0]?.total || 0);
-    return jsonResponse({
+    const response = jsonResponse({
       posts,
       hasMore: offset + posts.length < total,
       total,
       page,
       perPage,
     });
+    if (isAdminRequest) response.headers.set('Cache-Control', 'private, no-store');
+    return response;
   }
 
   if (request.method === 'POST') {
@@ -150,7 +152,7 @@ async function handlePostsCollection(request, env, db, url) {
     if (!title) throw new HttpError('Title is required', 400);
 
     const now = new Date().toISOString();
-    const labels = normalizeLabels(data.labels);
+    const { labels, draft } = postLabels(data);
     const result = await db.prepare(`
       INSERT INTO posts
         (title, body, excerpt, labels_json, author_login, state, is_draft, created_at, updated_at)
@@ -162,7 +164,7 @@ async function handlePostsCollection(request, env, db, url) {
       JSON.stringify(labels),
       String(data.author || env.ADMIN_GITHUB_LOGIN || 'panda-lsy'),
       data.state === 'closed' ? 'closed' : 'open',
-      labels.includes('draft') ? 1 : 0,
+      draft ? 1 : 0,
       now,
       now,
     ).run();
@@ -179,7 +181,9 @@ async function handlePost(request, env, db, post) {
     if ((post.state !== 'open' || post.is_draft) && !(await isAdminRequest(request, env))) {
       throw new HttpError('Post not found', 404);
     }
-    return jsonResponse(toPost(post));
+    const response = jsonResponse(toPost(post));
+    if (post.is_draft || post.state !== 'open') response.headers.set('Cache-Control', 'private, no-store');
+    return response;
   }
 
   if (request.method === 'PATCH') {
@@ -199,10 +203,10 @@ async function handlePost(request, env, db, post) {
       updates.push('body = ?', 'excerpt = ?');
       bindings.push(body, String(data.excerpt || extractExcerpt(body)));
     }
-    if (data.labels !== undefined) {
-      const labels = normalizeLabels(data.labels);
+    if (data.labels !== undefined || data.isDraft !== undefined) {
+      const { labels, draft } = postLabels(data, post);
       updates.push('labels_json = ?', 'is_draft = ?');
-      bindings.push(JSON.stringify(labels), labels.includes('draft') ? 1 : 0);
+      bindings.push(JSON.stringify(labels), draft ? 1 : 0);
     }
     if (data.state !== undefined) {
       if (!['open', 'closed'].includes(data.state)) throw new HttpError('Invalid post state', 400);
@@ -472,6 +476,7 @@ function toPost(row) {
     labels,
     author: row.author_login || 'unknown',
     state: row.state,
+    isDraft: Boolean(row.is_draft),
   };
 }
 
@@ -488,6 +493,19 @@ function toComment(row) {
       avatar_url: row.avatar_url || '',
     },
   };
+}
+
+// Keep the legacy marker in sync, but editing tags alone must never publish a draft.
+function postLabels(data, post) {
+  if (data.isDraft !== undefined && typeof data.isDraft !== 'boolean') {
+    throw new HttpError('Invalid draft flag', 400);
+  }
+  const values = data.labels === undefined && post ? toPost(post).labels : data.labels;
+  const labels = normalizeLabels(values);
+  const draft = data.isDraft ?? (Boolean(post?.is_draft) || labels.includes('draft'));
+  const tags = labels.filter(label => label !== 'draft');
+  if (draft) tags.push('draft');
+  return { labels: tags, draft };
 }
 
 function normalizeLabels(labels) {

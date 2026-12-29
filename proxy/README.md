@@ -3,6 +3,7 @@
 这个 Worker 同时提供：
 
 - `/api/posts`：帖子列表、详情、创建、编辑、关闭/重新打开
+- 创建或更新文章时用布尔字段 `isDraft` 控制草稿，旧版 `draft` 标记会同步更新。仅修改标签不会发布草稿。仅 `state=open` 且 `isDraft=false` 的文章对访客可见。
 - `/api/posts/:id/comments`：评论列表和发表评论，可传 `parentId` 回复同一篇文章内的评论
 - `/api/comments/:id/like`：登录后使用 PUT 点赞、DELETE 取消点赞
 - `/api/comments/:id`：评论编辑、删除
