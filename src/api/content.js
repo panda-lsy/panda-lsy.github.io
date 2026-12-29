@@ -34,7 +34,7 @@ export async function fetchPosts({ page = 1, perPage = 10, state = 'open' } = {}
   return request(`/posts?${params}`);
 }
 
-// The public archive and timeline both need every published page.
+// Use the same publication order for the archive, timeline and adjacent posts.
 export async function fetchPublishedPosts() {
   const published = new Map();
   for (let page = 1; ; page++) {
@@ -44,7 +44,9 @@ export async function fetchPublishedPosts() {
         published.set(post.id, post);
       }
     }
-    if (!hasMore || !posts.length) return [...published.values()];
+    if (!hasMore || !posts.length) {
+      return [...published.values()].sort((a, b) => Date.parse(b.date) - Date.parse(a.date) || b.id - a.id);
+    }
   }
 }
 

@@ -90,7 +90,7 @@ const updateActive = () => {
   const path = getCurrentPath();
   headerEl.querySelectorAll('.site-header__link').forEach(link => {
     const href = link.getAttribute('href').slice(1);
-    link.classList.toggle('is-active', path === href || (href === '/' && path === '/'));
+    link.classList.toggle('is-active', path === href || (href === '/posts' && path.startsWith('/posts/')));
   });
 };
 

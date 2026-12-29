@@ -187,7 +187,6 @@ export function renderPosts(app, _, params) {
     try {
       const posts = await fetchPublishedPosts();
       if (!root.isConnected || location.hash.split('?')[0] !== '#/posts') return;
-      posts.sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
       initArchive(root, posts.map(indexPost), params);
     } catch (err) {
       status.textContent = '文章加载失败，请稍后重试。';
